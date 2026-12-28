@@ -26,12 +26,15 @@ jobs:
             debootstrap \
             xorriso \
             squashfs-tools \
+            qemu-user-static \
             curl
 
       - name: Prepare live-build workspace
         run: |
-          sudo -E bash -s << 'EOF'
+          sudo -E env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash -s << 'EOF'
           set -euo pipefail
+          export HOME=/root
+          export USER=root
           build_dir=/root/yangeros-build
 
           rm -rf "$build_dir"
@@ -76,20 +79,35 @@ jobs:
           EOF
 
       - name: Create the base chroot
-        working-directory: /root/yangeros-build
         run: |
-          sudo lb bootstrap
-          sudo lb chroot
+          sudo -E bash -s << 'EOF'
+          set -euo pipefail
+          export HOME=/root
+          export USER=root
+          cd /root/yangeros-build
+          lb bootstrap
+          lb chroot
+          EOF
 
       - name: Build YangerOS.iso
-        working-directory: /root/yangeros-build
-        run: sudo ./build.sh
+        run: |
+          sudo -E bash -s << 'EOF'
+          set -euo pipefail
+          export HOME=/root
+          export USER=root
+          cd /root/yangeros-build
+          ./build.sh
+          EOF
 
       - name: Stage build artifacts
         run: |
           set -euo pipefail
-          sudo cp /root/yangeros-build/YangerOS.iso "$GITHUB_WORKSPACE/YangerOS.iso"
-          sudo cp /root/yangeros-build/YangerOS.iso.sha256 "$GITHUB_WORKSPACE/YangerOS.iso.sha256"
+          runner_uid="$(id -u)"
+          runner_gid="$(id -g)"
+          sudo -E install -o "$runner_uid" -g "$runner_gid" -m 0644 \
+            /root/yangeros-build/YangerOS.iso "$GITHUB_WORKSPACE/YangerOS.iso"
+          sudo -E install -o "$runner_uid" -g "$runner_gid" -m 0644 \
+            /root/yangeros-build/YangerOS.iso.sha256 "$GITHUB_WORKSPACE/YangerOS.iso.sha256"
 
       - name: Upload YangerOS ISO
         uses: actions/upload-artifact@v4
