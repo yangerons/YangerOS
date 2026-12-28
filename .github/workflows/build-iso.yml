@@ -101,6 +101,16 @@ jobs:
           ./build.sh
           EOF
 
+      - name: Show build log on failure
+        if: ${{ failure() }}
+        run: |
+          if [ -f /root/lb-build.log ]; then
+            echo '--- last 250 lines of /root/lb-build.log ---'
+            tail -n 250 /root/lb-build.log
+          else
+            echo '/root/lb-build.log was not created.'
+          fi
+
       - name: Stage build artifacts
         run: |
           set -euo pipefail
