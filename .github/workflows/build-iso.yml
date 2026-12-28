@@ -12,6 +12,9 @@ permissions:
 jobs:
   build-iso:
     runs-on: ubuntu-latest
+    container:
+      image: debian:trixie
+      options: --privileged
     timeout-minutes: 30
 
     steps:
@@ -20,8 +23,8 @@ jobs:
 
       - name: Install live-build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          apt-get update
+          apt-get install -y \
             live-build \
             debootstrap \
             xorriso \
@@ -30,7 +33,7 @@ jobs:
 
       - name: Prepare live-build workspace
         run: |
-          sudo -E env GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash -s << 'EOF'
+          bash -s << 'EOF'
           set -euo pipefail
           export HOME=/root
           export USER=root
@@ -79,7 +82,7 @@ jobs:
 
       - name: Create the base chroot
         run: |
-          sudo -E bash -s << 'EOF'
+          bash -s << 'EOF'
           set -euo pipefail
           export HOME=/root
           export USER=root
@@ -90,7 +93,7 @@ jobs:
 
       - name: Build YangerOS.iso
         run: |
-          sudo -E bash -s << 'EOF'
+          bash -s << 'EOF'
           set -euo pipefail
           export HOME=/root
           export USER=root
@@ -103,9 +106,9 @@ jobs:
           set -euo pipefail
           runner_uid="$(id -u)"
           runner_gid="$(id -g)"
-          sudo -E install -o "$runner_uid" -g "$runner_gid" -m 0644 \
+          install -o "$runner_uid" -g "$runner_gid" -m 0644 \
             /root/yangeros-build/YangerOS.iso "$GITHUB_WORKSPACE/YangerOS.iso"
-          sudo -E install -o "$runner_uid" -g "$runner_gid" -m 0644 \
+          install -o "$runner_uid" -g "$runner_gid" -m 0644 \
             /root/yangeros-build/YangerOS.iso.sha256 "$GITHUB_WORKSPACE/YangerOS.iso.sha256"
 
       - name: Upload YangerOS ISO
