@@ -30,17 +30,18 @@ jobs:
 
       - name: Prepare live-build workspace
         run: |
+          sudo bash -s << 'EOF'
           set -euo pipefail
           build_dir=/root/yangeros-build
 
-          sudo rm -rf "$build_dir"
-          sudo mkdir -p "$build_dir"
-          sudo cp -a "$GITHUB_WORKSPACE/build/config" "$build_dir/"
-          sudo cp "$GITHUB_WORKSPACE/build/build.sh" "$build_dir/build.sh"
-          sudo chmod +x "$build_dir/build.sh"
+          rm -rf "$build_dir"
+          mkdir -p "$build_dir"
+          cp -a "$GITHUB_WORKSPACE/build/config" "$build_dir/"
+          cp "$GITHUB_WORKSPACE/build/build.sh" "$build_dir/build.sh"
+          chmod +x "$build_dir/build.sh"
 
           cd "$build_dir"
-          sudo lb config noauto \
+          lb config noauto \
             --mode debian \
             --distribution trixie \
             --architectures amd64 \
@@ -72,6 +73,7 @@ jobs:
             --chroot-squashfs-compression-type zstd \
             --chroot-squashfs-compression-level 1 \
             --compression gzip
+          EOF
 
       - name: Create the base chroot
         working-directory: /root/yangeros-build
