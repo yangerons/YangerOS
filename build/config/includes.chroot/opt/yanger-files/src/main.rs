@@ -226,17 +226,17 @@ fn main() {
     name.set_title("Имя");
     name.set_expand(true);
     let icon = gtk::CellRendererPixbuf::new();
-    name.pack_start(&icon, false);
-    name.add_attribute(&icon, "icon-name", 0);
+    gtk::prelude::CellLayoutExt::pack_start(&name, &icon, false);
+    gtk::prelude::CellLayoutExt::add_attribute(&name, &icon, "icon-name", 0);
     let text = gtk::CellRendererText::new();
-    name.pack_start(&text, true);
-    name.add_attribute(&text, "text", 1);
+    gtk::prelude::CellLayoutExt::pack_start(&name, &text, true);
+    gtk::prelude::CellLayoutExt::add_attribute(&name, &text, "text", 1);
     view.append_column(&name);
     let size = gtk::TreeViewColumn::new();
     size.set_title("Размер");
     let text = gtk::CellRendererText::new();
-    size.pack_start(&text, false);
-    size.add_attribute(&text, "text", 2);
+    gtk::prelude::CellLayoutExt::pack_start(&size, &text, false);
+    gtk::prelude::CellLayoutExt::add_attribute(&size, &text, "text", 2);
     view.append_column(&size);
 
     let app = Rc::new(App {
