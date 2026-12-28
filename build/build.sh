@@ -125,7 +125,7 @@ fi
 
 # Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
 MISSING=""
-for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg; do
+for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
