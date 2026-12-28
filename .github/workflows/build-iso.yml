@@ -40,7 +40,7 @@ jobs:
           build_dir=/root/yangeros-build
 
           rm -rf "$build_dir"
-          mkdir -p "$build_dir"
+          mkdir -p "$build_dir" /root/yangeros-cache/debootstrap
           cp -a "$GITHUB_WORKSPACE/build/config" "$build_dir/"
           cp "$GITHUB_WORKSPACE/build/build.sh" "$build_dir/build.sh"
           chmod +x "$build_dir/build.sh"
