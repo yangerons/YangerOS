@@ -117,7 +117,7 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
         mkdir -p "$WORKDIR/chroot/opt"
         cp -a "$WORKDIR/config/includes.chroot/opt/yanger-files" "$WORKDIR/chroot/opt/"
         if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-files" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-files/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-files" ]; then
-            chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/yanger-files && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && cp target/release/yanger-files /usr/local/bin/yanger-files && chmod 755 /usr/local/bin/yanger-files" >>"$LOG" 2>&1
+            chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/yanger-files && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && cp target/release/yangerfiles /usr/local/bin/yanger-files && chmod 755 /usr/local/bin/yanger-files" >>"$LOG" 2>&1
             step_ok "1. Собран YangerFiles"
         fi
     fi
