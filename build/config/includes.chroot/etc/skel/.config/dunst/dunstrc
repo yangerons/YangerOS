@@ -1,0 +1,24 @@
+[global]
+    font = DejaVu Sans 9
+    frame_width = 1
+    frame_color = "#3b82f6"
+    separator_color = frame
+    corner_radius = 6
+    offset = 12x46
+    width = 300
+    padding = 10
+    horizontal_padding = 12
+    timeout = 5
+
+[urgency_low]
+    background = "#181c24"
+    foreground = "#cbd5e1"
+
+[urgency_normal]
+    background = "#181c24"
+    foreground = "#f1f5f9"
+
+[urgency_critical]
+    background = "#2a1215"
+    foreground = "#fecaca"
+    frame_color = "#ef4444"

@@ -1,0 +1,14 @@
+﻿#clock_label {
+    font-size: 72px;
+    font-weight: 300;
+    color: #ffffff;
+}
+#login_window {
+    background-color: rgba(20, 20, 20, 0.6);
+    border-radius: 8px;
+    border: none;
+    padding: 24px;
+    color: #ffffff;
+}
+#panel_window { background: transparent; }
+#user_image { border-radius: 50%; }

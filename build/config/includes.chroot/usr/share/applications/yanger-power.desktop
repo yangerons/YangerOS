@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Power Menu
+Name[ru]=Питание
+Comment=Shutdown, Reboot or Logout
+Exec=/usr/local/bin/yanger-powermenu
+Type=Application
+Terminal=false
+Icon=system-shutdown
+Categories=System;

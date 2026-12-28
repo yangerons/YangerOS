@@ -1,0 +1,13 @@
+window { background-color: #0d0f14; color: #e6e8ee; }
+label { color: #e6e8ee; }
+stacksidebar, stacksidebar list { background-color: #161922; }
+stacksidebar row { padding: 12px 18px; border-left: 3px solid transparent; }
+stacksidebar row:selected { background-color: #0d0f14; border-left-color: #ef4444; }
+.title { font-size: 22px; font-weight: bold; }
+.dim { color: #8b90a0; }
+.online { color: #ef4444; }
+.row { background-color: #161922; border-radius: 6px; padding: 10px 14px; }
+button { background-image: none; background-color: #161922; color: #e6e8ee; border: 1px solid #2a2f3d; border-radius: 6px; box-shadow: none; text-shadow: none; padding: 6px 16px; }
+button:hover, button:focus { border-color: #ef4444; }
+button.primary { background-color: #ef4444; border-color: #ef4444; }
+button.primary label { color: #0d0f14; font-weight: bold; }

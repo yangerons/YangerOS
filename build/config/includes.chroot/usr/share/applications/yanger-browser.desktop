@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Yanger Browser
+Comment=Лёгкий браузер YangerOS
+Exec=/usr/local/bin/yanger-browser
+Icon=/usr/share/pixmaps/yanger-browser.jpg
+Terminal=false
+Type=Application
+Categories=Network;WebBrowser;
+StartupNotify=false

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_menu xmlns="http://openbox.org/3.4/menu">
+  <menu id="root-menu" label="YangerOS">
+    <item label="Приложения (Rofi)">
+      <action name="Execute"><execute>rofi -show drun</execute></action>
+    </item>
+    <separator/>
+    <item label="Терминал">
+      <action name="Execute"><execute>lxterminal</execute></action>
+    </item>
+    <item label="Файловый менеджер">
+      <action name="Execute"><execute>pcmanfm</execute></action>
+    </item>
+    <item label="Настройка Wine">
+    </item>
+    <item label="О системе YangerOS">
+      <action name="Execute"><execute>lxterminal -t "YangerOS Info" -e /usr/local/bin/yanger-info</execute></action>
+    </item>
+    <separator/>
+    <item label="Перезагрузить Openbox">
+      <action name="Reconfigure"/>
+    </item>
+    <item label="Питание...">
+      <action name="Execute"><execute>/usr/local/bin/yanger-powermenu</execute></action>
+    </item>
+  </menu>
+</openbox_menu>

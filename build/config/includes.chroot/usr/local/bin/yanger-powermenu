@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+
+choice=$(printf "⏻  Выключить\n↻  Перезагрузить\n↪  Выйти из сеанса\n✕  Отмена" | rofi -dmenu -i -p "Питание")
+
+case "$choice" in
+    *"Выключить"*)
+        sudo poweroff || systemctl poweroff
+        ;;
+    *"Перезагрузить"*)
+        sudo reboot || systemctl reboot
+        ;;
+    *"Выйти"*)
+        openbox --exit
+        ;;
+    *)
+        exit 0
+        ;;
+esac

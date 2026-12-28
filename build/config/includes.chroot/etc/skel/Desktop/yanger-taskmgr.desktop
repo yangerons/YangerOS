@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Диспетчер задач
+Name[ru]=Диспетчер задач YangerOS
+Comment=Task Manager for YangerOS
+Comment[ru]=Диспетчер задач для YangerOS
+Exec=python3 /usr/local/bin/yanger-taskmgr.py
+Type=Application
+Icon=yangeros-logo
+Terminal=false
+Categories=System;Monitor;
+StartupNotify=true

@@ -1,0 +1,12 @@
+#!/bin/bash
+set -e
+THEME="/usr/share/grub/themes/matrix/theme.txt"
+if [ ! -f "$THEME" ]; then
+    echo "Тема Matrix не найдена: $THEME"
+    exit 1
+fi
+sed -i '/^GRUB_THEME=/d' /etc/default/grub
+echo "GRUB_THEME=\"$THEME\"" >> /etc/default/grub
+sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=10/' /etc/default/grub
+update-grub
+echo "Тема GRUB Matrix успешно применена!"

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Keyboard layout US/RU with Alt+Shift toggle
+setxkbmap -layout us,ru -option grp:alt_shift_toggle &
+
+# Dark background fallback before PCManFM finishes painting
+xsetroot -solid "#14171f" &
+
+# Disable annoying screen blanking / PC speaker beep
+xset s off -dpms b off &
+
+# Desktop icons + wallpaper via PCManFM
+pcmanfm --desktop &
+
+# Smooth fading and subtle shadows (no heavy GL shaders)
+picom --config "$HOME/.config/picom/picom.conf" -b &
+
+# Bottom taskbar
+tint2 &
+
+# Lightweight notification daemon
+command -v dunst >/dev/null 2>&1 && dunst &

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Yanger Files
+Comment=Файловый менеджер на Rust
+Exec=/usr/local/bin/yanger-files
+Icon=/usr/share/pixmaps/yanger-files.jpg
+Terminal=false
+Type=Application
+Categories=System;FileManager;
+StartupNotify=false

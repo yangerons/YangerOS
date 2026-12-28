@@ -1,0 +1,13 @@
+window, dialog, messagedialog, menu { background-color: #0d0f14; color: #e6e8ee; }
+label, menuitem { color: #e6e8ee; }
+.sidebar { background-color: #161922; padding: 8px; }
+.toolbar { background-color: #161922; padding: 8px; }
+button { background-image: none; background-color: #161922; color: #e6e8ee; border: 1px solid #2a2f3d; border-radius: 6px; box-shadow: none; text-shadow: none; }
+button:hover, button:focus { border-color: #ef4444; }
+.sidebar button { border-color: transparent; padding: 8px 14px; }
+.sidebar button:hover, .sidebar button:focus { border-color: #ef4444; }
+entry { background-color: #0d0f14; color: #e6e8ee; border: 1px solid #2a2f3d; }
+entry:focus { border-color: #ef4444; }
+treeview.view { background-color: #0d0f14; color: #e6e8ee; }
+treeview.view:selected, menuitem:hover { background-color: #ef4444; color: #0d0f14; }
+treeview.view header button { color: #8b90a0; border-radius: 0; }

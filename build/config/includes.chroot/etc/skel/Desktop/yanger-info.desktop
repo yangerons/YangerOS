@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=О YangerOS
+Exec=lxterminal -t "YangerOS Info" -e /usr/local/bin/yanger-info
+Type=Application
+Icon=/usr/share/pixmaps/yangeros-logo.jpg
+Terminal=false

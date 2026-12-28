@@ -1,0 +1,9 @@
+cache/
+tools/
+*.iso
+*.part
+*.qcow2
+build_live.log
+*.bak
+
+*.deb

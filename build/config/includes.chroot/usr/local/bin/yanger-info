@@ -1,0 +1,26 @@
+#!/bin/bash
+clear
+cat << 'EOF'
+  __   __                           ___  ____
+  \ \ / /_ _ _ __   __ _  ___ _ __ / _ \/ ___|
+   \ V / _` | '_ \ / _` |/ _ \ '__| | | \___ \
+    | | (_| | | | | (_| |  __/ |  | |_| |___) |
+    |_|\__,_|_| |_|\__, |\___|_|   \___/|____/
+                   |___/     1.0 (Trixie Lite)
+EOF
+echo ""
+. /etc/os-release 2>/dev/null || true
+echo "  ОС:         ${PRETTY_NAME:-YangerOS 1.0}"
+echo "  Ядро:       $(uname -r) ($(uname -m))"
+echo "  CPU:        $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+echo "  Память:     $(free -m | awk '/Mem:/ {print $3 " МБ занято / " $2 " МБ всего"}')"
+echo "  Графика:    Openbox + Picom (xrender) + Tint2 + Rofi + PCManFM"
+echo ""
+echo "  Горячие клавиши:"
+echo "    Super+Space / Alt+Space / Alt+F1 — меню приложений (Rofi)"
+echo "    Super+Return / Ctrl+Alt+T   — терминал (LXTerminal)"
+echo "    Super+E                     — файловый менеджер (PCManFM)"
+echo "    Alt+Shift                   — переключение раскладки US/RU"
+echo "    Super+X                     — меню питания"
+echo ""
+read -r -p "Нажмите Enter для закрытия..." _

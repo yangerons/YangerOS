@@ -1,0 +1,159 @@
+# YangerOS — тёмная плоская нижняя панель (Tint2)
+
+# ---------- Фоны ----------
+# 1: панель
+rounded = 12
+border_width = 1
+border_sides = TBLR
+background_color = #0d0f14 90
+border_color = #242938 100
+background_color_hover = #0d0f14 94
+border_color_hover = #ef4444 100
+
+# 2: активное окно
+rounded = 6
+border_width = 0
+background_color = #222736 100
+border_color = #000000 0
+background_color_hover = #2b3144 100
+border_color_hover = #000000 0
+
+# 3: обычное окно
+rounded = 6
+border_width = 0
+background_color = #ffffff 0
+border_color = #000000 0
+background_color_hover = #ffffff 9
+border_color_hover = #000000 0
+
+# 4: окно требует внимания
+rounded = 6
+border_width = 0
+background_color = #b45309 80
+border_color = #000000 0
+background_color_hover = #c2610f 90
+border_color_hover = #000000 0
+
+# 5: подсказки
+rounded = 6
+border_width = 1
+background_color = #161922 100
+border_color = #242938 100
+background_color_hover = #161922 100
+border_color_hover = #242938 100
+
+# 6: кнопки, часы, трей (прозрачные, подсвечиваются при наведении)
+rounded = 6
+border_width = 0
+background_color = #ffffff 0
+border_color = #000000 0
+background_color_hover = #ffffff 10
+border_color_hover = #000000 0
+
+# ---------- Панель ----------
+panel_items = PPLTSC
+panel_size = 72% 42
+panel_margin = 0 6
+panel_padding = 6 4 4
+panel_background_id = 1
+panel_position = bottom center horizontal
+panel_layer = top
+panel_monitor = all
+panel_dock = 0
+wm_menu = 1
+panel_shrink = 0
+strut_policy = follow_size
+autohide = 0
+mouse_effects = 1
+font_shadow = 0
+
+# ---------- Кнопка «Пуск» (Rofi) ----------
+button = new
+button_icon = /usr/share/pixmaps/yangeros-logo.png
+button_tooltip = Приложения
+button_lclick_command = rofi -show drun
+button_padding = 8 4
+button_background_id = 6
+button_max_icon_size = 24
+
+# ---------- Лаунчер ----------
+launcher_padding = 2 4 4
+launcher_background_id = 0
+launcher_icon_theme_override = 0
+launcher_icon_size = 22
+launcher_icon_asb = 100 0 0
+launcher_tooltip = 1
+startup_notifications = 0
+launcher_item_app = /usr/share/applications/yanger-info.desktop
+launcher_item_app = /usr/share/applications/pcmanfm.desktop
+launcher_item_app = /usr/share/applications/lxterminal.desktop
+
+# ---------- Панель задач ----------
+taskbar_mode = single_desktop
+taskbar_padding = 4 0 4
+taskbar_background_id = 0
+taskbar_active_background_id = 0
+taskbar_name = 0
+taskbar_distribute_size = 0
+taskbar_sort_order = none
+task_max_width = 180
+task_maximum_size = 180 32
+task_padding = 8 4 6
+task_font = Noto Sans 9
+task_tooltip = 1
+task_icon = 1
+task_text = 1
+task_centered = 0
+task_background_id = 3
+task_active_background_id = 2
+task_urgent_background_id = 4
+task_iconified_background_id = 3
+task_font_color = #94a3b8 100
+task_active_font_color = #f8fafc 100
+task_urgent_font_color = #ffffff 100
+task_iconified_font_color = #64748b 100
+task_icon_asb = 90 0 0
+task_active_icon_asb = 100 0 0
+task_urgent_icon_asb = 100 0 0
+task_iconified_icon_asb = 60 0 0
+urgent_nb_of_blink = 6
+mouse_left = toggle_iconify
+mouse_middle = close
+mouse_right = shade
+mouse_scroll_up = none
+mouse_scroll_down = none
+
+# ---------- Системный трей ----------
+systray_padding = 8 4 6
+systray_background_id = 0
+systray_sort = ascending
+systray_icon_size = 18
+systray_icon_asb = 100 0 0
+
+# ---------- Часы ----------
+time1_format = %H:%M
+time2_format = %d.%m.%Y
+time1_font = Noto Sans Bold 10
+time2_font = Noto Sans 8
+clock_font_color = #f1f5f9 100
+clock_padding = 10 2
+clock_background_id = 6
+clock_tooltip = %A, %d %B %Y
+clock_lclick_command = lxterminal -t "YangerOS Info" -e /usr/local/bin/yanger-info
+
+# ---------- Кнопка питания ----------
+button = new
+button_icon = system-shutdown
+button_tooltip = Питание
+button_lclick_command = /usr/local/bin/yanger-powermenu
+button_padding = 8 4
+button_background_id = 6
+button_max_icon_size = 20
+
+# ---------- Подсказки ----------
+tooltip_show_timeout = 0.4
+tooltip_hide_timeout = 0.1
+tooltip_padding = 8 5
+tooltip_background_id = 5
+tooltip_font = Noto Sans 9
+tooltip_font_color = #e2e8f0 100

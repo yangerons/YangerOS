@@ -1,0 +1,36 @@
+# YangerOS Matrix DualBoot Theme for GRUB2
+title-text: "YangerOS — Сделай свой выбор"
+title-color: "#00ff66"
+desktop-color: "#07090d"
+desktop-image: "background.jpg"
+terminal-box: "terminal_box_*.png"
+
++ label {
+    top = 14%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "Красная таблетка — YangerOS  |  Синяя таблетка — Windows"
+    color = "#9aa0a6"
+}
+
++ boot_menu {
+    left = 25%
+    top = 34%
+    width = 50%
+    height = 36%
+    item_color = "#60a5fa"
+    selected_item_color = "#ef4444"
+    item_height = 36
+    item_padding = 10
+    item_spacing = 8
+}
+
++ label {
+    top = 82%
+    left = 0%
+    width = 100%
+    align = "center"
+    text = "Enter — загрузить выбранную ОС   |   E — параметры"
+    color = "#6b7280"
+}

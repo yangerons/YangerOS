@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Файлы
+Exec=pcmanfm
+Type=Application
+Icon=system-file-manager
+Terminal=false

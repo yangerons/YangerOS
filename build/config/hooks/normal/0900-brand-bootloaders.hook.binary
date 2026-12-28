@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "[YangerOS Binary Hook] Branding BIOS (isolinux/syslinux) and UEFI (GRUB) bootloaders..."
+
+# Patch menu titles & labels inside isolinux/syslinux configs
+if [ -d binary/isolinux ]; then
+    find binary/isolinux -type f \( -name '*.cfg' -o -name '*.txt' \) | while read -r f; do
+        sed -i 's/Debian GNU\/Linux Live/YangerOS 1.0 Live/g' "$f" || true
+        sed -i 's/Live system (amd64)/YangerOS 1.0 (Live)/g' "$f" || true
+        sed -i 's/Live system (amd64 fail-safe mode)/YangerOS 1.0 (Safe Graphics)/g' "$f" || true
+        sed -i 's/Debian Live/YangerOS 1.0/g' "$f" || true
+        sed -i 's/Debian GNU\/Linux/YangerOS 1.0/g' "$f" || true
+        sed -i 's/timeout 0/timeout 30/g' "$f" || true
+    done
+    # Set short timeout so live ISO boots smoothly after 3 seconds
+    if [ -f binary/isolinux/isolinux.cfg ]; then
+        sed -i 's/^timeout 0$/timeout 30/' binary/isolinux/isolinux.cfg || true
+        grep -q '^timeout ' binary/isolinux/isolinux.cfg || echo 'timeout 30' >> binary/isolinux/isolinux.cfg
+    fi
+fi
+
+# Patch GRUB configs for UEFI boot
+if [ -d binary/boot/grub ]; then
+    find binary/boot/grub -type f -name '*.cfg' | while read -r f; do
+        sed -i 's/Debian GNU\/Linux Live/YangerOS 1.0 Live/g' "$f" || true
+        sed -i 's/Live system (amd64)/YangerOS 1.0 (Live)/g' "$f" || true
+        sed -i 's/Live system (amd64 fail-safe mode)/YangerOS 1.0 (Safe Graphics)/g' "$f" || true
+        sed -i 's/Debian Live/YangerOS 1.0/g' "$f" || true
+        sed -i 's/Debian GNU\/Linux/YangerOS 1.0/g' "$f" || true
+        sed -i 's/set timeout=0/set timeout=3/g' "$f" || true
+    done
+    if [ -f binary/boot/grub/grub.cfg ]; then
+        sed -i '1i set timeout=3' binary/boot/grub/grub.cfg || true
+    fi
+fi
+
+echo "[YangerOS Binary Hook] Bootloader branding complete."

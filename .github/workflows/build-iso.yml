@@ -1,0 +1,101 @@
+name: Build YangerOS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install live-build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            live-build \
+            debootstrap \
+            xorriso \
+            squashfs-tools \
+            qemu-user-static \
+            curl
+
+      - name: Prepare live-build workspace
+        run: |
+          set -euo pipefail
+          build_dir=/root/yangeros-build
+
+          sudo rm -rf "$build_dir"
+          sudo mkdir -p "$build_dir"
+          sudo cp -a "$GITHUB_WORKSPACE/build/config" "$build_dir/"
+          sudo cp "$GITHUB_WORKSPACE/build/build.sh" "$build_dir/build.sh"
+          sudo chmod +x "$build_dir/build.sh"
+
+          cd "$build_dir"
+          sudo lb config noauto \
+            --mode debian \
+            --distribution trixie \
+            --architectures amd64 \
+            --archive-areas "main contrib non-free-firmware" \
+            --parent-mirror-bootstrap "http://deb.debian.org/debian/" \
+            --parent-mirror-chroot "http://deb.debian.org/debian/" \
+            --parent-mirror-binary "http://deb.debian.org/debian/" \
+            --mirror-bootstrap "http://deb.debian.org/debian/" \
+            --mirror-chroot "http://deb.debian.org/debian/" \
+            --mirror-binary "http://deb.debian.org/debian/" \
+            --cache true \
+            --cache-indices true \
+            --cache-packages true \
+            --cache-stages bootstrap \
+            --debootstrap-options "--cache-dir=/root/yangeros-cache/debootstrap" \
+            --apt-recommends false \
+            --apt-indices false \
+            --memtest none \
+            --win32-loader false \
+            --firmware-binary false \
+            --firmware-chroot false \
+            --binary-images iso-hybrid \
+            --bootloaders "syslinux,grub-efi" \
+            --iso-application "YangerOS" \
+            --iso-publisher "YangerOS" \
+            --iso-volume "YANGEROS" \
+            --debian-installer none \
+            --bootappend-live "boot=live components hostname=yangeros username=yanger user-fullname=Yanger locales=ru_RU.UTF-8,en_US.UTF-8 keyboard-layouts=us,ru keyboard-options=grp:alt_shift_toggle" \
+            --chroot-squashfs-compression-type zstd \
+            --chroot-squashfs-compression-level 1 \
+            --compression gzip
+
+      - name: Create the base chroot
+        working-directory: /root/yangeros-build
+        run: |
+          sudo lb bootstrap
+          sudo lb chroot
+
+      - name: Build YangerOS.iso
+        working-directory: /root/yangeros-build
+        run: sudo ./build.sh
+
+      - name: Stage build artifacts
+        run: |
+          set -euo pipefail
+          sudo cp /root/yangeros-build/YangerOS.iso "$GITHUB_WORKSPACE/YangerOS.iso"
+          sudo cp /root/yangeros-build/YangerOS.iso.sha256 "$GITHUB_WORKSPACE/YangerOS.iso.sha256"
+
+      - name: Upload YangerOS ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: YangerOS-iso
+          path: |
+            YangerOS.iso
+            YangerOS.iso.sha256
+          compression-level: 0
+          retention-days: 7

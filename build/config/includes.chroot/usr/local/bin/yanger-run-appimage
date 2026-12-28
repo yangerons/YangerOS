@@ -1,0 +1,4 @@
+#!/bin/sh
+# Run .AppImage files with double-click in PCManFM
+chmod +x "$1"
+exec "$1" "$@"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=YangerOS Info
+Name[ru]=О системе YangerOS
+Comment=Show YangerOS system info and shortcuts
+Exec=lxterminal -t "YangerOS Info" -e /usr/local/bin/yanger-info
+Type=Application
+Terminal=false
+Icon=/usr/share/pixmaps/yangeros-logo.jpg
+Categories=System;Utility;
