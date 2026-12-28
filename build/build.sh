@@ -91,6 +91,8 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
     if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-browser" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-browser/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-browser" ]; then
         chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "
         cd /opt/yanger-browser
+        cargo generate-lockfile
+        cargo update field-offset --precise 0.3.6 || true
         cargo build --release
         cp target/release/yanger-browser /usr/local/bin/yanger-browser
         chmod 755 /usr/local/bin/yanger-browser
