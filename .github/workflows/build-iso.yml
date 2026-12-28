@@ -26,7 +26,6 @@ jobs:
             debootstrap \
             xorriso \
             squashfs-tools \
-            qemu-user-static \
             curl
 
       - name: Prepare live-build workspace
