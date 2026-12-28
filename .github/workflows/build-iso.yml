@@ -30,7 +30,7 @@ jobs:
 
       - name: Prepare live-build workspace
         run: |
-          sudo bash -s << 'EOF'
+          sudo -E bash -s << 'EOF'
           set -euo pipefail
           build_dir=/root/yangeros-build
 
