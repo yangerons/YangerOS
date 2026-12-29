@@ -75,7 +75,9 @@ fn current_webview(notebook: &Notebook) -> Option<WebView> {
 fn create_tab(notebook: &Notebook, address: &Entry, url: Option<&str>) -> WebView {
     if let Some(context) = WebContext::default() { context.set_cache_model(CacheModel::WebBrowser); }
     let webview = WebView::new();
-    webview.set_background_color(&gdk::RGBA::new(13.0 / 255.0, 15.0 / 255.0, 20.0 / 255.0, 1.0));
+    // webkit2gtk 2.x has no WebView::set_background_color. Keep the widget
+    // hidden until the first committed frame to avoid a white flash instead.
+    webview.set_opacity(0.0);
     match url { Some(url) => webview.load_uri(&normalize_url(url)), None => webview.load_html(&home_html(), None) }
 
     let tab = GtkBox::new(Orientation::Horizontal, 6);
@@ -95,6 +97,7 @@ fn create_tab(notebook: &Notebook, address: &Entry, url: Option<&str>) -> WebVie
     let address_bar = address.clone();
     webview.connect_load_changed(move |view, event| {
         if event == LoadEvent::Committed {
+            view.set_opacity(1.0);
             if let Some(uri) = view.uri() { address_bar.set_text(uri.as_str()); append_history(uri.as_str()); }
         }
     });
