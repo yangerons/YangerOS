@@ -97,18 +97,25 @@ fn find_root() -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.join("steamapps").is_dir())
 }
 
-pub struct Game { pub id: u32, pub name: String, pub size: u64, pub last_played: u64 }
+pub struct Game {
+    pub id: u32,
+    pub name: String,
+    pub size: u64,
+    pub minutes: u64,
+    pub banner: Option<PathBuf>,
+    pub achievements: Option<(u64, u64)>,
+}
 pub struct Friend { pub id: u64, pub name: String }
 
 #[derive(Default)]
 pub struct Data {
     pub found: bool,
+    pub root: PathBuf,
     pub games: Vec<Game>,
     pub friends: Vec<Friend>,
     pub nick: String,
     pub steam_id: u64,
     pub avatar: Option<PathBuf>,
-    pub minutes: u64,
 }
 
 const ID_BASE: u64 = 76_561_197_960_265_728;
@@ -117,6 +124,7 @@ pub fn load() -> Data {
     let mut data = Data::default();
     let Some(root) = find_root() else { return data };
     data.found = true;
+    data.root = root.clone();
 
     // Активный пользователь: MostRecent = 1.
     if let Some(v) = Vdf::load(&root.join("config/loginusers.vdf")) {
@@ -134,9 +142,8 @@ pub fn load() -> Data {
     if let Some(v) = Vdf::load(&local) {
         let Some(store) = v.get("UserLocalConfigStore") else { return data };
         for (id, app) in store.path(&["Software", "Valve", "Steam", "apps"]).map(Vdf::entries).unwrap_or_default() {
-            data.minutes += app.num("Playtime");
             if let Ok(id) = id.parse() {
-                played.insert(id, app.num("LastPlayed"));
+                played.insert(id, app.num("Playtime"));
             }
         }
         for (id, f) in store.get("friends").map(Vdf::entries).unwrap_or_default() {
@@ -168,12 +175,46 @@ pub fn load() -> Data {
             let name = app.text("name").unwrap_or("").to_string();
             let tool = id == 228980 || name.starts_with("Proton") || name.starts_with("Steam Linux Runtime");
             if id == 0 || name.is_empty() || tool || data.games.iter().any(|g| g.id == id) { continue }
-            let last_played = app.num("LastPlayed").max(played.get(&id).copied().unwrap_or(0));
-            data.games.push(Game { id, name, size: app.num("SizeOnDisk"), last_played });
+            data.games.push(Game {
+                id,
+                name,
+                size: app.num("SizeOnDisk"),
+                minutes: played.get(&id).copied().unwrap_or(0),
+                banner: banner(&root, id),
+                achievements: achievements(&root, account, id),
+            });
         }
     }
     data.games.sort_by_key(|g| g.name.to_lowercase());
     data
+}
+
+/// Обложка из локального кэша; расположение зависит от версии Steam.
+fn banner(root: &Path, id: u32) -> Option<PathBuf> {
+    let cache = root.join("appcache/librarycache");
+    let mut dirs = vec![cache.join(id.to_string())];
+    if let Ok(sub) = fs::read_dir(&dirs[0]) {
+        dirs.extend(sub.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
+    }
+    ["library_hero.jpg", "library_header.jpg", "header.jpg"].iter()
+        .flat_map(|n| dirs.iter().map(move |d| d.join(n)))
+        .chain([cache.join(format!("{id}_library_hero.jpg")), cache.join(format!("{id}_header.jpg"))])
+        .find(|p| p.is_file())
+}
+
+fn achievements(root: &Path, account: u64, id: u32) -> Option<(u64, u64)> {
+    fn find(v: &serde_json::Value) -> Option<(u64, u64)> {
+        if let (Some(a), Some(t)) = (v["nAchieved"].as_u64(), v["nTotal"].as_u64()) {
+            return Some((a, t));
+        }
+        match v {
+            serde_json::Value::Array(a) => a.iter().find_map(find),
+            serde_json::Value::Object(o) => o.values().find_map(find),
+            _ => None,
+        }
+    }
+    let file = root.join(format!("userdata/{account}/config/librarycache/{id}.json"));
+    find(&serde_json::from_slice(&fs::read(file).ok()?).ok()?)
 }
 
 /// Онлайн-статусы есть только в Web API (локально Steam их не хранит).

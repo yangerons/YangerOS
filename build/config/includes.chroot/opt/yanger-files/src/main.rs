@@ -207,6 +207,19 @@ fn context_menu(app: &Rc<App>, event: &gdk::EventButton) {
     menu.popup_at_pointer(Some(event));
 }
 
+/// Возвращает существующую быструю папку, а если её нет, создаёт.
+fn quick_dir(home: &Path, system: Option<PathBuf>, names: [&str; 2]) -> io::Result<PathBuf> {
+    // XDG может указывать на саму домашнюю папку, когда каталог отключён.
+    let system = system.filter(|p| p != home);
+    let found = system.iter().cloned().chain(names.map(|n| home.join(n))).find(|p| p.is_dir());
+    if let Some(dir) = found {
+        return Ok(dir);
+    }
+    let dir = system.unwrap_or_else(|| home.join(names[0]));
+    fs::create_dir_all(&dir)?;
+    Ok(dir)
+}
+
 fn main() {
     if let Err(e) = gtk::init() {
         eprintln!("GTK: {e}");
@@ -226,17 +239,17 @@ fn main() {
     name.set_title("Имя");
     name.set_expand(true);
     let icon = gtk::CellRendererPixbuf::new();
-    gtk::prelude::CellLayoutExt::pack_start(&name, &icon, false);
-    gtk::prelude::CellLayoutExt::add_attribute(&name, &icon, "icon-name", 0);
+    name.pack_start(&icon, false);
+    name.add_attribute(&icon, "icon-name", 0);
     let text = gtk::CellRendererText::new();
-    gtk::prelude::CellLayoutExt::pack_start(&name, &text, true);
-    gtk::prelude::CellLayoutExt::add_attribute(&name, &text, "text", 1);
+    name.pack_start(&text, true);
+    name.add_attribute(&text, "text", 1);
     view.append_column(&name);
     let size = gtk::TreeViewColumn::new();
     size.set_title("Размер");
     let text = gtk::CellRendererText::new();
-    gtk::prelude::CellLayoutExt::pack_start(&size, &text, false);
-    gtk::prelude::CellLayoutExt::add_attribute(&size, &text, "text", 2);
+    size.pack_start(&text, false);
+    size.add_attribute(&text, "text", 2);
     view.append_column(&size);
 
     let app = Rc::new(App {
@@ -265,16 +278,24 @@ fn main() {
     let side = gtk::Box::new(gtk::Orientation::Vertical, 4);
     side.style_context().add_class("sidebar");
     let home = glib::home_dir();
-    let special = |d, fallback: &str| glib::user_special_dir(d).unwrap_or_else(|| home.join(fallback));
-    for (title, dir) in [
-        ("Домашняя", home.clone()),
-        ("Загрузки", special(glib::UserDirectory::Downloads, "Downloads")),
-        ("Изображения", special(glib::UserDirectory::Pictures, "Pictures")),
-        ("Документы", special(glib::UserDirectory::Documents, "Documents")),
+    // Имена: системная папка XDG (если есть), английское, русское.
+    for (title, xdg, names) in [
+        ("Домашняя", None, None),
+        ("Загрузки", Some(glib::UserDirectory::Downloads), Some(["Downloads", "Загрузки"])),
+        ("Изображения", Some(glib::UserDirectory::Pictures), Some(["Pictures", "Изображения"])),
+        ("Документы", Some(glib::UserDirectory::Documents), Some(["Documents", "Документы"])),
     ] {
         let b = gtk::Button::with_label(title);
         let app = app.clone();
-        b.connect_clicked(move |_| app.go(&dir));
+        let home = home.clone();
+        let system = xdg.and_then(glib::user_special_dir);
+        b.connect_clicked(move |_| {
+            let Some(names) = names else { return app.go(&home) };
+            match quick_dir(&home, system.clone(), names) {
+                Ok(dir) => app.go(&dir),
+                Err(e) => app.error(&format!("Не удалось создать папку: {e}")),
+            }
+        });
         side.add(&b);
     }
 

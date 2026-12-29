@@ -4,6 +4,7 @@ mod steam;
 
 use gtk::{gdk, gdk_pixbuf::Pixbuf, glib, prelude::*};
 use std::{sync::mpsc, thread, time::Duration};
+use std::{cell::Cell, path::Path, rc::Rc};
 use steam::{Data, Game};
 
 fn label(text: &str, class: &str) -> gtk::Label {
@@ -14,52 +15,12 @@ fn label(text: &str, class: &str) -> gtk::Label {
     l
 }
 
-fn page(stack: &gtk::Stack, name: &str, title: &str) -> gtk::Box {
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    b.set_border_width(24);
-    b.add(&label(title, "title"));
-    let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
-    scroll.add(&b);
-    stack.add_titled(&scroll, name, title);
-    b
-}
-
 fn row(title: &str, note: &str, note_class: &str) -> gtk::Box {
     let r = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     r.style_context().add_class("row");
     r.pack_start(&label(title, "name"), true, true, 0);
     r.add(&label(note, note_class));
     r
-}
-
-fn url_button(text: &str, url: String) -> gtk::Button {
-    let b = gtk::Button::with_label(text);
-    b.connect_clicked(move |_| steam::open_url(&url));
-    b
-}
-
-fn game_row(g: &Game) -> gtk::Box {
-    let r = row(&g.name, &format!("{:.1} ГБ", g.size as f64 / 1e9), "dim");
-    r.add(&url_button("Играть", format!("steam://rungameid/{}", g.id)));
-    r
-}
-
-fn home(p: &gtk::Box, data: &Data) {
-    let mut recent: Vec<&Game> = data.games.iter().filter(|g| g.last_played > 0).collect();
-    recent.sort_by_key(|g| std::cmp::Reverse(g.last_played));
-    if let Some(g) = recent.first() {
-        let b = url_button(&format!("Продолжить: {}", g.name), format!("steam://rungameid/{}", g.id));
-        b.style_context().add_class("primary");
-        p.add(&b);
-    }
-    p.add(&url_button("Открыть Steam", "steam://open/main".into()));
-    p.add(&label("Последние игры", "dim"));
-    if recent.is_empty() {
-        p.add(&label("Запустите игру из библиотеки, и она появится здесь.", "dim"));
-    }
-    for g in recent.iter().take(5) {
-        p.add(&game_row(g));
-    }
 }
 
 fn friends(p: &gtk::Box, data: &Data) {
@@ -98,23 +59,117 @@ fn friends(p: &gtk::Box, data: &Data) {
     });
 }
 
+fn page(stack: &gtk::Stack, name: &str) -> gtk::Box {
+    let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    b.set_border_width(24);
+    let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    scroll.add(&b);
+    stack.add_named(&scroll, name);
+    b
+}
+
+fn play(root: &Path, id: u32) {
+    let exe = if cfg!(windows) { root.join("steam.exe") } else { "steam".into() };
+    let url = format!("steam://rungameid/{id}");
+    if let Err(e) = steam::command(&exe.to_string_lossy()).args(["-silent", &url]).spawn() {
+        eprintln!("Не удалось запустить Steam: {e}");
+    }
+}
+
+fn details(g: &Game) -> String {
+    let done = match g.achievements {
+        Some((a, t)) if t > 0 => format!("{a} из {t}"),
+        _ => "нет данных".into(),
+    };
+    format!("Время в игре: {:.1} ч\nДостижения: {done}\nРазмер на диске: {:.1} ГБ",
+        g.minutes as f64 / 60.0, g.size as f64 / 1e9)
+}
+
+fn library(data: Rc<Data>) -> gtk::Box {
+    let search = gtk::SearchEntry::new();
+    search.set_placeholder_text(Some("Поиск"));
+    let list = gtk::ListBox::new();
+    for g in &data.games {
+        let l = label(&g.name, "game");
+        l.set_line_wrap(false);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        list.add(&l);
+    }
+    let d = data.clone();
+    let s = search.clone();
+    list.set_filter_func(Some(Box::new(move |row| {
+        let query = s.text().to_lowercase();
+        d.games.get(row.index() as usize).is_some_and(|g| g.name.to_lowercase().contains(&query))
+    })));
+    let l = list.clone();
+    search.connect_search_changed(move |_| l.invalidate_filter());
+
+    let left = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    left.style_context().add_class("sidebar");
+    left.set_size_request(260, -1);
+    left.add(&search);
+    let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    scroll.add(&list);
+    left.pack_start(&scroll, true, true, 0);
+
+    let banner = gtk::Image::new();
+    let title = label("Установленных игр не найдено", "title");
+    let info = label("", "dim");
+    let button = gtk::Button::with_label("ИГРАТЬ");
+    button.style_context().add_class("play");
+    button.set_halign(gtk::Align::Start);
+    button.set_sensitive(false);
+    let right = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    right.set_border_width(20);
+    right.add(&banner);
+    right.add(&title);
+    right.add(&button);
+    right.add(&info);
+
+    let current = Rc::new(Cell::new(0));
+    let (c, d) = (current.clone(), data.clone());
+    button.connect_clicked(move |_| play(&d.root, c.get()));
+    let d = data.clone();
+    list.connect_row_selected(move |_, row| {
+        let Some(g) = row.and_then(|r| d.games.get(r.index() as usize)) else { return };
+        current.set(g.id);
+        let pixbuf = g.banner.as_ref().and_then(|p| Pixbuf::from_file_at_scale(p, 640, 300, true).ok());
+        banner.set_from_pixbuf(pixbuf.as_ref());
+        banner.set_visible(pixbuf.is_some());
+        title.set_text(&g.name);
+        info.set_text(&details(g));
+        button.set_sensitive(true);
+    });
+    if let Some(row) = list.row_at_index(0) {
+        list.select_row(Some(&row));
+    }
+
+    let detail_scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    detail_scroll.add(&right);
+    let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    root.add(&left);
+    root.pack_start(&detail_scroll, true, true, 0);
+    root
+}
+
 fn profile(p: &gtk::Box, data: &Data) {
     if let Some(Ok(pb)) = data.avatar.as_ref().map(|a| Pixbuf::from_file_at_scale(a, 128, 128, true)) {
         let img = gtk::Image::from_pixbuf(Some(&pb));
         img.set_halign(gtk::Align::Start);
         p.add(&img);
     }
-    let nick = if data.nick.is_empty() { "Пользователь не найден" } else { &data.nick };
-    p.add(&label(nick, "title"));
-    let size: u64 = data.games.iter().map(|g| g.size).sum();
-    for (name, value) in [
-        ("Установлено игр", data.games.len().to_string()),
-        ("Занято на диске", format!("{:.1} ГБ", size as f64 / 1e9)),
-        ("Наиграно", format!("{} ч", data.minutes / 60)),
-        ("Друзей в локальном кэше", data.friends.len().to_string()),
-    ] {
-        p.add(&row(name, &value, "dim"));
-    }
+    p.add(&label(&data.nick, "title"));
+    let minutes: u64 = data.games.iter().map(|g| g.minutes).sum();
+    p.add(&row("Установлено игр", &data.games.len().to_string(), "dim"));
+    p.add(&row("Наиграно в установленных", &format!("{} ч", minutes / 60), "dim"));
+}
+
+fn nav(bar: &gtk::Box, text: &str, class: &str, action: impl Fn() + 'static) -> gtk::Button {
+    let b = gtk::Button::with_label(text);
+    b.style_context().add_class(class);
+    b.connect_clicked(move |_| action());
+    bar.add(&b);
+    b
 }
 
 fn main() {
@@ -130,34 +185,38 @@ fn main() {
         gtk::StyleContext::add_provider_for_screen(&screen, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
 
-    let data = steam::load();
+    let data = Rc::new(steam::load());
     let window = gtk::Window::new(gtk::WindowType::Toplevel);
     window.set_title("YangerSteam");
-    window.set_default_size(900, 600);
+    window.set_default_size(1100, 700);
 
     let stack = gtk::Stack::new();
-    let h = page(&stack, "home", "Главное меню");
-    let lib = page(&stack, "library", "Библиотека");
-    let fr = page(&stack, "friends", "Друзья");
-    let pr = page(&stack, "profile", "Профиль");
+    stack.add_named(&library(data.clone()), "library");
+    friends(&page(&stack, "friends"), &data);
+    profile(&page(&stack, "profile"), &data);
 
-    if !data.found {
-        h.add(&label("Steam не найден. Укажите его папку в переменной STEAM_DIR.", "online"));
-    }
-    home(&h, &data);
-    if data.games.is_empty() {
-        lib.add(&label("Установленных игр не найдено.", "dim"));
-    }
-    for g in &data.games {
-        lib.add(&game_row(g));
-    }
-    friends(&fr, &data);
-    profile(&pr, &data);
+    let top = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    top.style_context().add_class("topbar");
+    let tab = |name: &'static str| {
+        let s = stack.clone();
+        move || s.set_visible_child_name(name)
+    };
+    nav(&top, "МАГАЗИН", "nav", || steam::open_url("steam://store"));
+    nav(&top, "БИБЛИОТЕКА", "nav", tab("library"));
+    nav(&top, "СООБЩЕСТВО", "nav", || steam::open_url("steam://openurl/https://steamcommunity.com"));
+    nav(&top, "ПРОФИЛЬ", "nav", tab("profile"));
 
-    let side = gtk::StackSidebar::new();
-    side.set_stack(&stack);
-    let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    root.add(&side);
+    let right = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    let nick = if data.nick.is_empty() { "Не в аккаунте" } else { &data.nick };
+    right.add(&label(nick, "nick"));
+    // Баланс локально не хранится: кнопка открывает страницу аккаунта.
+    nav(&right, "Баланс", "small", || steam::open_url("steam://openurl/https://store.steampowered.com/account/"));
+    nav(&right, "Уведомления", "small", || steam::open_url("steam://openurl/https://steamcommunity.com/my/notifications"));
+    nav(&right, "Друзья", "small", tab("friends"));
+    top.pack_end(&right, false, false, 0);
+
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    root.add(&top);
     root.pack_start(&stack, true, true, 0);
     window.add(&root);
     window.connect_delete_event(|_, _| {
@@ -165,5 +224,6 @@ fn main() {
         glib::Propagation::Proceed
     });
     window.show_all();
+    stack.set_visible_child_name("library");
     gtk::main();
 }

@@ -174,6 +174,7 @@ if id yanger >/dev/null 2>&1; then
     chown -R yanger:yanger /home/yanger/.config
 fi
 ' >>"$LOG" 2>&1
+chmod 755 "$WORKDIR/chroot/usr/local/bin/"* 2>/dev/null || true
 step_ok "3. Копирование конфигов, yanger-taskmgr.py и применение для yanger"
 
 # Step 4: Connect custom LightDM greeter gtk.css

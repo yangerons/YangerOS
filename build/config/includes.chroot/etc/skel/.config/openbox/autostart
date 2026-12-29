@@ -1,4 +1,7 @@
 #!/bin/sh
+# Ensure standard user directories exist for YangerFiles
+mkdir -p "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Pictures" "$HOME/Videos" "$HOME/Music" &
+
 # Keyboard layout US/RU with Alt+Shift toggle
 setxkbmap -layout us,ru -option grp:alt_shift_toggle &
 

@@ -1535,7 +1535,7 @@ class YangerTaskManager(Gtk.Window):
         table_frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         table_frame.get_style_context().add_class("table-wrap")
 
-        self._proc_store = Gtk.ListStore(int, str, str, str)
+        self._proc_store = Gtk.ListStore(str, str, str, str, object, str)
         self._proc_tree = Gtk.TreeView(model=self._proc_store)
         self._proc_tree.set_fixed_height_mode(True)
         self._proc_tree.set_headers_clickable(True)
@@ -2277,7 +2277,7 @@ class YangerTaskManager(Gtk.Window):
         model, it = self._proc_tree.get_selection().get_selected()
         if it is None:
             return None, None
-        return model.get_value(it, 0), model.get_value(it, 1)
+        return model.get_value(it, 4), model.get_value(it, 5)
 
     def _on_proc_tree_button_press(self, treeview, event):
         if event.button != 3:
@@ -2286,8 +2286,8 @@ class YangerTaskManager(Gtk.Window):
         if path_info is None:
             return False
         treeview.get_selection().select_path(path_info[0])
-        pid, _name = self._get_selected_process()
-        if pid is None:
+        pids, _name = self._get_selected_process()
+        if not pids:
             return False
 
         menu = Gtk.Menu()
@@ -2299,17 +2299,19 @@ class YangerTaskManager(Gtk.Window):
         item_kill.connect("activate", self._on_end_task_clicked, signal.SIGKILL)
         menu.append(item_kill)
 
-        item_copy = Gtk.MenuItem(label=f"Копировать PID ({pid})")
-        item_copy.connect("activate", self._on_copy_pid, pid)
+        pid_label = f"Копировать PID ({pids[0]})" if len(pids) == 1 else f"Копировать PID ({len(pids)} шт.)"
+        item_copy = Gtk.MenuItem(label=pid_label)
+        item_copy.connect("activate", self._on_copy_pid, pids)
         menu.append(item_copy)
 
         menu.show_all()
         menu.popup_at_pointer(event)
         return True
 
-    def _on_copy_pid(self, _item, pid):
+    def _on_copy_pid(self, _item, pids):
         clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-        clipboard.set_text(str(pid), -1)
+        text = ", ".join(str(p) for p in pids) if isinstance(pids, (list, tuple)) else str(pids)
+        clipboard.set_text(text, -1)
 
     def _on_key_press(self, _widget, event):
         ctrl = bool(event.state & Gdk.ModifierType.CONTROL_MASK)
@@ -2343,42 +2345,50 @@ class YangerTaskManager(Gtk.Window):
         dialog.destroy()
 
     def _on_end_task_clicked(self, _widget, sig=signal.SIGTERM):
-        pid, name = self._get_selected_process()
-        if pid is None:
+        pids, name = self._get_selected_process()
+        if not pids:
             return
-        if pid == os.getpid():
+        self_pid = os.getpid()
+        if pids == [self_pid]:
             self._show_error_dialog(
                 "Нельзя завершить диспетчер задач",
                 "Для выхода закройте окно или нажмите Ctrl+Q.",
             )
             return
 
-        try:
-            proc = psutil.Process(pid)
-            if sig == signal.SIGKILL:
-                proc.kill()
-            else:
-                proc.terminate()
-        except psutil.AccessDenied:
+        access_denied_pids = []
+        last_error = None
+        for pid in pids:
+            if pid == self_pid:
+                continue
+            try:
+                proc = psutil.Process(pid)
+                if sig == signal.SIGKILL:
+                    proc.kill()
+                else:
+                    proc.terminate()
+            except psutil.AccessDenied:
+                access_denied_pids.append(pid)
+            except psutil.NoSuchProcess:
+                pass
+            except Exception as exc:
+                last_error = exc
+
+        if access_denied_pids:
+            pid_info = f"PID {access_denied_pids[0]}" if len(access_denied_pids) == 1 else f"{len(access_denied_pids)} процессов"
             self._show_error_dialog(
                 "Недостаточно прав",
                 (
-                    f"Не удалось завершить процесс «{name}» (PID {pid}): отказано в доступе.\n"
+                    f"Не удалось завершить «{name}» ({pid_info}): отказано в доступе.\n"
                     "Этот процесс принадлежит другому пользователю или системе.\n"
                     "При необходимости запустите диспетчер через pkexec."
                 ),
             )
             return
-        except psutil.NoSuchProcess:
-            self._show_error_dialog(
-                "Процесс не найден",
-                f"Процесс «{name}» (PID {pid}) уже завершился.",
-            )
-            return
-        except Exception as exc:
+        if last_error is not None:
             self._show_error_dialog(
                 "Ошибка завершения процесса",
-                f"Не удалось завершить «{name}» (PID {pid}):\n{exc}",
+                str(last_error),
             )
             return
 
@@ -2465,17 +2475,33 @@ class YangerTaskManager(Gtk.Window):
         return False
 
     def _render_processes_table(self):
+        # Группировка процессов по имени (как в Диспетчере задач Windows)
+        groups = {}
+        for pid, name, cpu, mem_mb in self._raw_processes:
+            entry = groups.get(name)
+            if entry is None:
+                groups[name] = [[pid], cpu, mem_mb]
+            else:
+                entry[0].append(pid)
+                entry[1] += cpu
+                entry[2] += mem_mb
+
+        grouped_rows = []
+        for name, (pids, total_cpu, total_mem) in groups.items():
+            pids.sort()
+            grouped_rows.append((pids, name, min(100.0, total_cpu), total_mem))
+
         query = self._search_text
         if query:
             rows = [
-                r for r in self._raw_processes
-                if query in r[1].lower() or query in str(r[0])
+                r for r in grouped_rows
+                if query in r[1].lower() or any(query in str(p) for p in r[0])
             ]
         else:
-            rows = list(self._raw_processes)
+            rows = grouped_rows
 
         if self._sort_col == "pid":
-            rows.sort(key=lambda r: r[0], reverse=self._sort_desc)
+            rows.sort(key=lambda r: r[0][0], reverse=self._sort_desc)
         elif self._sort_col == "name":
             rows.sort(key=lambda r: r[1].lower(), reverse=self._sort_desc)
         elif self._sort_col == "cpu":
@@ -2483,28 +2509,35 @@ class YangerTaskManager(Gtk.Window):
         else:
             rows.sort(key=lambda r: (r[3], r[2]), reverse=self._sort_desc)
 
-        selected_pid, _ = self._get_selected_process()
+        _, selected_name = self._get_selected_process()
         selected_iter = None
 
         # Обновление Gtk.ListStore на месте: не пересоздаём модель и сохраняем прокрутку
         it = self._proc_store.get_iter_first()
-        for pid, name, cpu, mem_mb in rows:
+        for pids, base_name, cpu, mem_mb in rows:
+            count = len(pids)
+            pid_str = str(pids[0]) if count == 1 else "—"
+            disp_name = f"{base_name} ({count})" if count > 1 else base_name
             cpu_str = f"{cpu:.1f}"
             mem_str = f"{mem_mb:.1f}"
             if it is not None:
                 if (
-                    self._proc_store.get_value(it, 0) != pid
-                    or self._proc_store.get_value(it, 1) != name
+                    self._proc_store.get_value(it, 0) != pid_str
+                    or self._proc_store.get_value(it, 1) != disp_name
                     or self._proc_store.get_value(it, 2) != cpu_str
                     or self._proc_store.get_value(it, 3) != mem_str
+                    or self._proc_store.get_value(it, 4) != pids
+                    or self._proc_store.get_value(it, 5) != base_name
                 ):
-                    self._proc_store.set(it, 0, pid, 1, name, 2, cpu_str, 3, mem_str)
+                    self._proc_store.set(
+                        it, 0, pid_str, 1, disp_name, 2, cpu_str, 3, mem_str, 4, pids, 5, base_name
+                    )
                 cur_it = it
                 it = self._proc_store.iter_next(it)
             else:
-                cur_it = self._proc_store.append((pid, name, cpu_str, mem_str))
+                cur_it = self._proc_store.append((pid_str, disp_name, cpu_str, mem_str, pids, base_name))
 
-            if selected_pid is not None and pid == selected_pid:
+            if selected_name is not None and base_name == selected_name:
                 selected_iter = cur_it
 
         while it is not None:
@@ -2520,10 +2553,12 @@ class YangerTaskManager(Gtk.Window):
 
         if query:
             self._lbl_status_left.set_text(
-                f"Процессов: {len(self._raw_processes)} · Найдено: {len(rows)}"
+                f"Процессов: {len(self._raw_processes)} · Найдено групп: {len(rows)}"
             )
         else:
-            self._lbl_status_left.set_text(f"Процессов: {len(self._raw_processes)}")
+            self._lbl_status_left.set_text(
+                f"Процессов: {len(self._raw_processes)} (групп: {len(grouped_rows)})"
+            )
 
     def _on_destroy(self, _widget):
         self._stop_event.set()
