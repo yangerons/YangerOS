@@ -90,6 +90,8 @@
     <keybind key="W-Return"><action name="Execute"><command>lxterminal</command></action></keybind>
     <keybind key="C-A-t"><action name="Execute"><command>lxterminal</command></action></keybind>
     <keybind key="W-e"><action name="Execute"><command>/usr/local/bin/yanger-files</command></action></keybind>
+    <keybind key="W-i"><action name="Execute"><command>/usr/local/bin/yanger-settings</command></action></keybind>
+    <keybind key="C-S-Escape"><action name="Execute"><command>/usr/local/bin/yanger-taskmgr</command></action></keybind>
     <keybind key="W-x"><action name="Execute"><command>/usr/local/bin/yanger-powermenu</command></action></keybind>
     <!-- Window Management -->
     <keybind key="A-F4"><action name="Close"/></keybind>

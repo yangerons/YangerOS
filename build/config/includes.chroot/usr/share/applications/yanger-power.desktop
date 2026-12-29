@@ -7,3 +7,4 @@ Type=Application
 Terminal=false
 Icon=system-shutdown
 Categories=System;
+NoDisplay=true

@@ -1,0 +1,22 @@
+@define-color bg #0d0f14;
+@define-color panel #11141c;
+@define-color card #161922;
+@define-color line #262b38;
+@define-color accent #ef4444;
+@define-color text #e8eaed;
+@define-color muted #9aa0a6;
+
+window { background: @bg; color: @text; }
+.sidebar { background: @panel; border-right: 1px solid @line; }
+.brand, .page-title { color: #ffffff; font-size: 22px; font-weight: 700; }
+.category { color: #cbd5e1; padding: 11px 14px; }
+.category:hover, .category:selected { background: #242938; color: #ffffff; }
+.description, .setting-description { color: @muted; font-size: 11px; }
+.setting-row, .card { background: @card; border: 1px solid @line; border-radius: 10px; padding: 12px; }
+.setting-row:hover { border-color: @accent; }
+button { background-image: none; background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; padding: 7px 13px; }
+button:hover { background-color: @line; border-color: @accent; }
+button.accent { background-color: @accent; color: #ffffff; border: 0; }
+entry { background: @card; color: @text; border: 1px solid @line; border-radius: 8px; padding: 7px; }
+list, treeview.view { background: @bg; color: @text; }
+treeview.view:selected { background-color: alpha(@accent, 0.32); color: #ffffff; }

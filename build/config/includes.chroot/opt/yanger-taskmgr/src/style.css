@@ -1,0 +1,22 @@
+@define-color bg #0d0f14;
+@define-color panel #11141c;
+@define-color card #161922;
+@define-color line #262b38;
+@define-color accent #ef4444;
+@define-color text #e8eaed;
+@define-color muted #9aa0a6;
+
+window { background: @bg; color: @text; }
+headerbar, .topbar, .sidebar { background: @panel; }
+label { color: @text; }
+.title { color: #ffffff; font-size: 22px; font-weight: 700; }
+.subtitle, .muted { color: @muted; }
+.card { background: @card; border: 1px solid @line; border-radius: 10px; padding: 12px; }
+button { background-image: none; background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; padding: 7px 13px; }
+button:hover { background-color: @line; border-color: @accent; }
+button.danger { background-color: #7f1d1d; color: #ffffff; border-color: #991b1b; }
+entry { background: @card; color: @text; border: 1px solid @line; border-radius: 8px; padding: 7px 10px; }
+treeview.view, list { background-color: @bg; color: @text; }
+treeview.view:selected { background-color: alpha(@accent, 0.32); color: #ffffff; }
+progressbar trough { background: @line; border-radius: 5px; }
+progressbar progress { background: @accent; border-radius: 5px; }

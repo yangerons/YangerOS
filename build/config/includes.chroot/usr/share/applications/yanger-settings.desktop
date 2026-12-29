@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Настройки YangerOS
 Comment=Центр управления системой
-Exec=/usr/local/bin/yanger-settings.py
+Exec=/usr/local/bin/yanger-settings
 Icon=preferences-system
 Terminal=false
 Type=Application

@@ -131,12 +131,24 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
             step_ok "1. Собран YangerMixer"
         fi
     fi
+
+    # Build native Yanger Task Manager and Settings (GTK3, no Python runtime).
+    for app in yanger-taskmgr yanger-settings; do
+        if [ -f "$WORKDIR/config/includes.chroot/opt/$app/Cargo.toml" ]; then
+            mkdir -p "$WORKDIR/chroot/opt"
+            cp -a "$WORKDIR/config/includes.chroot/opt/$app" "$WORKDIR/chroot/opt/"
+            if [ ! -f "$WORKDIR/chroot/usr/local/bin/$app" ] || find "$WORKDIR/config/includes.chroot/opt/$app" -type f ! -path '*/target/*' -newer "$WORKDIR/chroot/usr/local/bin/$app" -print -quit | grep -q .; then
+                chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/$app && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && cp target/release/$app /usr/local/bin/$app && chmod 755 /usr/local/bin/$app" >>"$LOG" 2>&1
+                step_ok "1. Собран $app"
+            fi
+        fi
+    done
 fi
 
-# Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
+# Step 2: Install only missing packages (LightDM greeter, GTK3 and runtime tools)
 chroot "$WORKDIR/chroot" dpkg --add-architecture i386 || true
 MISSING=""
-for p in lightdm lightdm-gtk-greeter gir1.2-lightdm-1 adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd zram-tools pkexec lxpolkit p7zip-full xarchiver pulseaudio-utils; do
+for p in lightdm lightdm-gtk-greeter gir1.2-lightdm-1 adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi gir1.2-gtk-3.0 network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd zram-tools pkexec lxpolkit p7zip-full xarchiver pulseaudio-utils; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
@@ -174,15 +186,10 @@ if [ -d "$WORKDIR/config/includes.chroot/usr/share/themes/yangeros-greeter" ]; t
     chmod -R a+rX "$WORKDIR/chroot/usr/share/themes/yangeros-greeter"
 fi
 
-# Yanger task manager
-TM="$WORKDIR/config/includes.chroot/usr/local/bin/yanger-taskmgr.py"
-if [ -f "$TM" ]; then
-    install -D -m 755 "$TM" "$WORKDIR/chroot/usr/local/bin/yanger-taskmgr.py"
-    mkdir -p "$WORKDIR/chroot/usr/share/applications"
-    install -D -m 644 \
-        "$WORKDIR/config/includes.chroot/usr/share/applications/yanger-taskmgr.desktop" \
-        "$WORKDIR/chroot/usr/share/applications/yanger-taskmgr.desktop"
-fi
+# Native Yanger task manager and settings binaries are produced in Step 1.
+# Keep this stage focused on configuration files; the binaries already live in
+# the chroot and must not be copied over themselves.
+mkdir -p "$WORKDIR/chroot/usr/share/applications"
 chmod +x "$WORKDIR/chroot/etc/skel/.config/openbox/autostart" 2>/dev/null || true
 
 chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c '
@@ -193,7 +200,7 @@ if id yanger >/dev/null 2>&1; then
 fi
 ' >>"$LOG" 2>&1
 chmod 755 "$WORKDIR/chroot/usr/local/bin/"* 2>/dev/null || true
-step_ok "3. Копирование конфигов, yanger-taskmgr.py и применение для yanger"
+step_ok "3. Копирование конфигов и применение настроек YangerOS"
 
 # Step 4: Connect custom LightDM greeter gtk.css
 mkdir -p "$WORKDIR/chroot/var/lib/lightdm/.config/gtk-3.0"
@@ -231,10 +238,17 @@ step_ok "5. Отключение автовхода tty1/startx и включе�
 # Clean up Wine remnants and disable heavy services
 DEBIAN_FRONTEND=noninteractive chroot "$WORKDIR/chroot" apt-get purge -y -qq 'wine*' winetricks 2>/dev/null || true
 DEBIAN_FRONTEND=noninteractive chroot "$WORKDIR/chroot" apt-get autoremove -y -qq 2>/dev/null || true
-for app in picom.desktop rofi.desktop rofi-theme-selector.desktop tint2.desktop tint2conf.desktop pcmanfm-desktop-pref.desktop pcmanfm.desktop gdebi.desktop htop.desktop; do
+for app in picom.desktop rofi.desktop rofi-theme-selector.desktop tint2.desktop tint2conf.desktop pcmanfm-desktop-pref.desktop pcmanfm.desktop gdebi.desktop htop.desktop nm-applet.desktop network-manager-applet.desktop lxpolkit.desktop yanger-power.desktop; do
     f="$WORKDIR/chroot/usr/share/applications/$app"
     if [ -f "$f" ] && ! grep -q "^NoDisplay=true" "$f"; then
         echo "NoDisplay=true" >> "$f"
+    fi
+done
+# Never start the NetworkManager tray applet in the low-memory session; nmcli
+# and Yanger Settings remain available for all network operations.
+for f in "$WORKDIR/chroot/etc/xdg/autostart/"*nm-applet*.desktop "$WORKDIR/chroot/etc/xdg/autostart/"*network-manager-applet*.desktop; do
+    if [ -f "$f" ] && ! grep -q '^Hidden=true$' "$f"; then
+        echo "Hidden=true" >> "$f"
     fi
 done
 if [ -f "$WORKDIR/chroot/usr/share/applications/lxterminal.desktop" ]; then

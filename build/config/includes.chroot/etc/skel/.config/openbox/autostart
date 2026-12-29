@@ -7,6 +7,7 @@ setxkbmap -layout us,ru -option grp:alt_shift_toggle &
 
 # Dark background for the lightweight desktop session
 xsetroot -solid "#14171f" &
+export GTK_THEME="Adwaita:dark"
 
 # Disable annoying screen blanking / PC speaker beep
 xset s off -dpms b off &

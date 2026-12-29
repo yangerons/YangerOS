@@ -1,30 +1,26 @@
 [global]
-    font = DejaVu Sans 9
-    frame_width = 1
-    frame_color = "#ef4444"
-    separator_color = frame
-    corner_radius = 10
-    offset = 12x46
-    width = 300
-    padding = 10
-    horizontal_padding = 12
-    timeout = 5
-    background = "#0d0f14"
-    foreground = "#f8fafc"
-    icon_theme = Papirus-Dark
-    markup = full
+font = Noto Sans 10
+frame_color = #ef4444
+separator_color = #262b38
+background = #161922
+foreground = #e8eaed
+corner_radius = 10
+padding = 10
+horizontal_padding = 12
+origin = top-right
+offset = 12x12
+width = 360
+timeout = 5
 
 [urgency_low]
-    background = "#0d0f14"
-    foreground = "#94a3b8"
-    frame_color = "#161922"
+background = #161922
+foreground = #9aa0a6
 
 [urgency_normal]
-    background = "#161922"
-    foreground = "#f8fafc"
-    frame_color = "#ef4444"
+background = #161922
+foreground = #e8eaed
 
 [urgency_critical]
-    background = "#161922"
-    foreground = "#fecaca"
-    frame_color = "#ef4444"
+background = #7f1d1d
+foreground = #ffffff
+frame_color = #ef4444
