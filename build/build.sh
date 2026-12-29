@@ -124,8 +124,9 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
 fi
 
 # Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
+chroot "$WORKDIR/chroot" dpkg --add-architecture i386 || true
 MISSING=""
-for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg; do
+for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
@@ -206,6 +207,7 @@ EOF
 fi
 chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c '
 systemctl enable lightdm.service
+systemctl enable NetworkManager.service
 systemctl set-default graphical.target
 ' >>"$LOG" 2>&1
 step_ok "5. Отключение автовхода tty1/startx и включение lightdm"

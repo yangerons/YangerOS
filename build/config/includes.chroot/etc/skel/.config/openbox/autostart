@@ -20,5 +20,8 @@ picom --config "$HOME/.config/picom/picom.conf" -b &
 # Bottom taskbar
 tint2 &
 
+# Network management applet
+nm-applet &
+
 # Lightweight notification daemon
 command -v dunst >/dev/null 2>&1 && dunst &

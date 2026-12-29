@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Файлы
-Exec=pcmanfm
+Exec=/usr/local/bin/yanger-files
 Type=Application
-Icon=system-file-manager
+Icon=/usr/share/pixmaps/yanger-files.jpg
 Terminal=false
