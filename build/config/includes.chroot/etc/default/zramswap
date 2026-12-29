@@ -1,0 +1,4 @@
+# YangerOS low-memory profile. Capacity is virtual and allocated on demand.
+ALGO=lzo-rle
+PERCENT=50
+PRIORITY=100

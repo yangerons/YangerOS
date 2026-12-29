@@ -90,13 +90,18 @@ fn main() {
     }
 
     let window = gtk::Window::new(gtk::WindowType::Toplevel);
-    window.set_title("Микшер громкости");
-    window.set_default_size(440, 480);
+    window.set_title("Yanger Mixer");
+    window.set_default_size(520, 560);
     let status = gtk::Label::new(Some("Подключаюсь к звуку…"));
     status.set_line_wrap(true);
+    status.style_context().add_class("status");
     let list = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
     content.set_border_width(14);
+    let heading = gtk::Label::new(Some("Микшер громкости"));
+    heading.set_xalign(0.0);
+    heading.style_context().add_class("title");
+    content.add(&heading);
     content.add(&status);
     content.add(&list);
     let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);

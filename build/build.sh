@@ -88,7 +88,7 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
     # Build YangerBrowser
     mkdir -p "$WORKDIR/chroot/opt"
     cp -a "$WORKDIR/config/includes.chroot/opt/yanger-browser" "$WORKDIR/chroot/opt/"
-    if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-browser" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-browser/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-browser" ]; then
+    if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-browser" ] || find "$WORKDIR/config/includes.chroot/opt/yanger-browser" -type f ! -path '*/target/*' -newer "$WORKDIR/chroot/usr/local/bin/yanger-browser" -print -quit | grep -q .; then
         chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "
         cd /opt/yanger-browser
         cargo generate-lockfile
@@ -106,7 +106,7 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
     if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-steam/Cargo.toml" ]; then
         mkdir -p "$WORKDIR/chroot/opt"
         cp -a "$WORKDIR/config/includes.chroot/opt/yanger-steam" "$WORKDIR/chroot/opt/"
-        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-steam" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-steam/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-steam" ]; then
+        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-steam" ] || find "$WORKDIR/config/includes.chroot/opt/yanger-steam" -type f ! -path '*/target/*' -newer "$WORKDIR/chroot/usr/local/bin/yanger-steam" -print -quit | grep -q .; then
             chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/yanger-steam && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && cp target/release/yangersteam /usr/local/bin/yanger-steam && chmod 755 /usr/local/bin/yanger-steam" >>"$LOG" 2>&1
             step_ok "1. Собран YangerSteam"
         fi
@@ -116,7 +116,7 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
     if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-files/Cargo.toml" ]; then
         mkdir -p "$WORKDIR/chroot/opt"
         cp -a "$WORKDIR/config/includes.chroot/opt/yanger-files" "$WORKDIR/chroot/opt/"
-        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-files" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-files/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-files" ]; then
+        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-files" ] || find "$WORKDIR/config/includes.chroot/opt/yanger-files" -type f ! -path '*/target/*' -newer "$WORKDIR/chroot/usr/local/bin/yanger-files" -print -quit | grep -q .; then
             chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/yanger-files && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && cp target/release/yangerfiles /usr/local/bin/yanger-files && chmod 755 /usr/local/bin/yanger-files" >>"$LOG" 2>&1
             step_ok "1. Собран YangerFiles"
         fi
@@ -126,7 +126,7 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
     if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-mixer/Cargo.toml" ]; then
         mkdir -p "$WORKDIR/chroot/opt"
         cp -a "$WORKDIR/config/includes.chroot/opt/yanger-mixer" "$WORKDIR/chroot/opt/"
-        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-mixer" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-mixer/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-mixer" ]; then
+        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-mixer" ] || find "$WORKDIR/config/includes.chroot/opt/yanger-mixer" -type f ! -path '*/target/*' -newer "$WORKDIR/chroot/usr/local/bin/yanger-mixer" -print -quit | grep -q .; then
             chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/yanger-mixer && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && bin=\$(find target/release -maxdepth 1 -type f -executable | head -n 1) && cp \"\$bin\" /usr/local/bin/yanger-mixer && chmod 755 /usr/local/bin/yanger-mixer" >>"$LOG" 2>&1
             step_ok "1. Собран YangerMixer"
         fi
@@ -136,7 +136,7 @@ fi
 # Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
 chroot "$WORKDIR/chroot" dpkg --add-architecture i386 || true
 MISSING=""
-for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd p7zip-full xarchiver; do
+for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd zram-tools pkexec p7zip-full xarchiver; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
@@ -158,11 +158,14 @@ fi
 [ "$TEMP_SRC" = "1" ] && rm -f "$WORKDIR/chroot/etc/apt/sources.list" || true
 
 # Step 3: Copy updated configs into chroot and apply for user yanger
-mkdir -p "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark" "$WORKDIR/chroot/etc/lightdm"
+mkdir -p "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark" "$WORKDIR/chroot/etc/lightdm" "$WORKDIR/chroot/etc/default"
 cp -a "$WORKDIR/config/includes.chroot/etc/skel/.config/." "$WORKDIR/chroot/etc/skel/.config/"
 cp -a "$WORKDIR/config/includes.chroot/usr/share/themes/YangerDark/." "$WORKDIR/chroot/usr/share/themes/YangerDark/"
 cp -f "$WORKDIR/config/includes.chroot/etc/lightdm/lightdm.conf" "$WORKDIR/chroot/etc/lightdm/lightdm.conf"
 cp -f "$WORKDIR/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" "$WORKDIR/chroot/etc/lightdm/lightdm-gtk-greeter.conf"
+cp -f "$WORKDIR/config/includes.chroot/etc/default/zramswap" "$WORKDIR/chroot/etc/default/zramswap"
+install -D -m 755 "$WORKDIR/config/includes.chroot/usr/local/bin/yanger-create-account" "$WORKDIR/chroot/usr/local/bin/yanger-create-account"
+install -D -m 644 "$WORKDIR/config/includes.chroot/usr/share/xsessions/yanger-create-account.desktop" "$WORKDIR/chroot/usr/share/xsessions/yanger-create-account.desktop"
 chmod -R a+rX "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark"
 if [ -d "$WORKDIR/config/includes.chroot/usr/share/themes/yangeros-greeter" ]; then
     mkdir -p "$WORKDIR/chroot/usr/share/themes/yangeros-greeter"
@@ -218,6 +221,7 @@ EOF
 fi
 chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c '
 systemctl enable lightdm.service
+systemctl enable zramswap.service
 systemctl enable NetworkManager.service
 systemctl set-default graphical.target
 ' >>"$LOG" 2>&1

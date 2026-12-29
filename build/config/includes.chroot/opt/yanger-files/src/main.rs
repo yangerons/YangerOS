@@ -1,6 +1,6 @@
 mod fs_ops;
 
-use gtk::{gdk, gio, glib, prelude::*};
+use gtk::{gdk, gio, glib, gdk_pixbuf::Pixbuf, prelude::*};
 use std::{cell::RefCell, fs, io, path::{Path, PathBuf}, process::Command, rc::Rc, sync::mpsc, thread, time::{Duration, UNIX_EPOCH}};
 
 #[derive(Clone)]
@@ -26,6 +26,7 @@ struct App {
     path: gtk::Entry,
     search: gtk::SearchEntry,
     status: gtk::Label,
+    preview: gtk::Image,
     view: gtk::TreeView,
     model: gtk::ListStore,
     state: RefCell<State>,
@@ -103,6 +104,24 @@ impl App {
             text.push_str(&format!("    Выбрано: {selected}"));
         }
         self.status.set_text(&text);
+        self.update_preview();
+    }
+
+    fn update_preview(&self) {
+        let Some(path) = self.selected() else {
+            self.preview.set_from_pixbuf(None::<&Pixbuf>);
+            return;
+        };
+        let is_image = path.extension().and_then(|ext| ext.to_str()).map(|ext| {
+            matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp")
+        }).unwrap_or(false);
+        if is_image {
+            if let Ok(image) = Pixbuf::from_file_at_scale(&path, 170, 130, true) {
+                self.preview.set_from_pixbuf(Some(&image));
+                return;
+            }
+        }
+        self.preview.set_from_pixbuf(None::<&Pixbuf>);
     }
 
     fn go(&self, dir: &Path) {
@@ -149,7 +168,7 @@ impl App {
         }
         let opener = if cfg!(windows) { "explorer" } else { "xdg-open" };
         match Command::new(opener).arg(&path).spawn() {
-            Ok(mut child) => { thread::spawn(move || child.wait()); }
+            Ok(_) => {}
             Err(e) => self.error(&format!("{opener}: {e}")),
         }
     }
@@ -407,6 +426,7 @@ fn main() {
         path: gtk::Entry::new(),
         search: gtk::SearchEntry::new(),
         status: gtk::Label::new(None),
+        preview: gtk::Image::new(),
         view,
         model,
         state: RefCell::default(),
@@ -446,6 +466,8 @@ fn main() {
     side.style_context().add_class("sidebar");
     side.set_size_request(220, -1);
     side.add(&sidebar(&app, &home));
+    app.preview.set_size_request(190, 150);
+    app.preview.style_context().add_class("preview");
 
     let a = app.clone();
     app.search.connect_search_changed(move |_| a.fill());
@@ -479,6 +501,7 @@ fn main() {
     let middle = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     middle.add(&side);
     middle.pack_start(&scroll, true, true, 0);
+    middle.add(&app.preview);
     app.status.set_xalign(0.0);
     app.status.style_context().add_class("status");
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);

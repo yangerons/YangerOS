@@ -11,6 +11,11 @@ xsetroot -solid "#14171f" &
 # Disable annoying screen blanking / PC speaker beep
 xset s off -dpms b off &
 
+# Keep PCManFM desktop ownership alive so a Picom restart never removes the wallpaper.
+if command -v pcmanfm >/dev/null 2>&1; then
+    pcmanfm --desktop --profile=default >/dev/null 2>&1 &
+fi
+
 # A short Win tap becomes Alt+F1; holding Win keeps Win+key combinations usable.
 xcape -e 'Super_L=Alt_L|F1' &
 
@@ -24,4 +29,11 @@ tint2 &
 # nm-applet is intentionally not started: it consumes RAM while idle.
 
 # Lightweight notification daemon
-command -v dunst >/dev/null 2>&1 && dunst &
+if command -v dunst >/dev/null 2>&1; then
+    dunst >/dev/null 2>&1 &
+    (
+        sleep 1
+        dunstify -u low -a YangerOS "Добро пожаловать в YangerOS" \
+            "Win — меню приложений    Win+L — блокировка    Ctrl+Shift+S — скриншот"
+    ) >/dev/null 2>&1 &
+fi

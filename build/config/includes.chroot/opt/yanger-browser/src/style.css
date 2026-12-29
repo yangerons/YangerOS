@@ -1,0 +1,18 @@
+@define-color bg #0d0f14;
+@define-color panel #161922;
+@define-color line #242938;
+@define-color accent #ef4444;
+@define-color text #e8eaed;
+@define-color muted #94a3b8;
+
+window, dialog { background-color: @bg; color: @text; }
+.toolbar { background-color: @panel; border-bottom: 1px solid @line; padding: 7px; }
+button, entry { background-image: none; background-color: @panel; color: @text; border: 1px solid @line; border-radius: 10px; box-shadow: none; padding: 7px 12px; }
+button:hover { background-color: @line; border-color: @accent; }
+button:focus, entry:focus { border-color: @accent; }
+entry { caret-color: @accent; }
+label { color: @text; }
+.title { font-size: 18px; font-weight: bold; color: @accent; }
+notebook header tab { background-color: @panel; border: 1px solid @line; border-radius: 8px 8px 0 0; padding: 5px 10px; }
+notebook header tab:checked { background-color: @bg; border-color: @accent; }
+list, viewport, scrolledwindow { background-color: @bg; }

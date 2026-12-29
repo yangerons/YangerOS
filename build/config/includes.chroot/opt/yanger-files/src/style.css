@@ -48,6 +48,7 @@ treeview.view { background-color: @bg; color: @text; padding: 5px 4px; border: n
 .sidebar treeview.view { background-color: @card; }
 treeview.view:hover { background-color: @card; }
 .sidebar treeview.view:hover { background-color: @line; }
+.preview { background-color: @card; border-left: 1px solid @line; padding: 12px; }
 treeview.view:selected { background-color: alpha(@accent, 0.28); color: @text; }
 treeview.view header button { background-color: @bg; color: @muted; border-width: 0 0 1px 0; border-radius: 0; padding: 6px 8px; }
 .status { border-top: 1px solid @line; padding: 5px 12px; }

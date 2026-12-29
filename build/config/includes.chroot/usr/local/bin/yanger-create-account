@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Create a local account from the LightDM session chooser."""
+
+import pwd
+import re
+import subprocess
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+
+USERNAME = re.compile(r"[a-z_][a-z0-9_-]*[$]?\Z")
+
+
+def message(parent, title, text, error=False):
+    dialog = Gtk.MessageDialog(
+        transient_for=parent, modal=True,
+        message_type=Gtk.MessageType.ERROR if error else Gtk.MessageType.INFO,
+        buttons=Gtk.ButtonsType.OK, text=title,
+    )
+    dialog.format_secondary_text(text)
+    dialog.run()
+    dialog.destroy()
+
+
+def create_user(name, password):
+    result = subprocess.run(["pkexec", "useradd", "-m", "-s", "/bin/bash", name], capture_output=True, text=True)
+    if result.returncode != 0:
+        return False, result.stderr.strip() or "Не удалось создать пользователя."
+    if password:
+        result = subprocess.run(["pkexec", "chpasswd"], input=f"{name}:{password}\n", capture_output=True, text=True)
+    else:
+        result = subprocess.run(["pkexec", "passwd", "-d", name], capture_output=True, text=True)
+    if result.returncode != 0:
+        return False, result.stderr.strip() or "Пользователь создан, но пароль не удалось установить."
+    return True, f"Пользователь {name} создан и появится в списке LightDM."
+
+
+def return_to_greeter():
+    try:
+        subprocess.Popen(["dm-tool", "switch-to-greeter"], start_new_session=True)
+    except OSError:
+        pass
+
+
+def main():
+    dialog = Gtk.Dialog(title="Создать аккаунт YangerOS")
+    dialog.set_default_size(420, -1)
+    dialog.set_border_width(14)
+    dialog.add_button("Вернуться", Gtk.ResponseType.CANCEL)
+    dialog.add_button("Создать аккаунт", Gtk.ResponseType.OK)
+    content = dialog.get_content_area()
+    content.set_spacing(8)
+    intro = Gtk.Label(label="Создайте локального пользователя для следующего входа в систему.", xalign=0)
+    intro.set_line_wrap(True)
+    content.pack_start(intro, False, False, 0)
+    content.pack_start(Gtk.Label(label="Имя пользователя", xalign=0), False, False, 4)
+    username = Gtk.Entry()
+    username.set_placeholder_text("например, gamer")
+    content.pack_start(username, False, False, 0)
+    content.pack_start(Gtk.Label(label="Пароль (необязательно)", xalign=0), False, False, 4)
+    password = Gtk.Entry()
+    password.set_visibility(False)
+    content.pack_start(password, False, False, 0)
+    blank = Gtk.CheckButton(label="Разрешить вход без пароля")
+    blank.connect("toggled", lambda button: password.set_sensitive(not button.get_active()))
+    content.pack_start(blank, False, False, 4)
+    dialog.show_all()
+    if dialog.run() == Gtk.ResponseType.OK:
+        name = username.get_text().strip()
+        secret = "" if blank.get_active() else password.get_text()
+        existing = {entry.pw_name for entry in pwd.getpwall()}
+        if not USERNAME.fullmatch(name):
+            message(dialog, "Аккаунт", "Используйте латинские буквы, цифры, _ или -, начиная с буквы или _.", True)
+        elif name in existing:
+            message(dialog, "Аккаунт", "Такой пользователь уже существует.", True)
+        else:
+            ok, detail = create_user(name, secret)
+            message(dialog, "Аккаунт создан" if ok else "Ошибка", detail, not ok)
+    dialog.destroy()
+    return_to_greeter()
+
+
+if __name__ == "__main__":
+    main()

@@ -144,7 +144,7 @@ class YangerSettings(Gtk.Window):
     def build_system_page(self):
         page = self.page("Система", "Экран, звук, уведомления, питание и контроль ресурсов.")
         self.setting(page, "Экран", "Разрешение, герцовка и режимы мониторов", "Настроить", self.screen_dialog)
-        self.setting(page, "Звук", "Громкость и устройства ALSA", "Открыть", lambda: open_terminal("alsamixer"))
+        self.setting(page, "Звук", "Общая громкость и отдельные приложения", "Открыть", lambda: run_bg("/usr/local/bin/yanger-mixer"))
         self.setting(page, "Уведомления", "Перезапустить лёгкий демон уведомлений", "Перезапустить", self.restart_dunst)
         self.setting(page, "Питание", "Выключение, перезагрузка и блокировка", "Открыть", lambda: run_bg("/usr/local/bin/yanger-powermenu"))
         self.setting(page, "Диспетчер задач", "Процессы, автозапуск и использование памяти", "Открыть", self.open_task_manager)
@@ -221,8 +221,8 @@ class YangerSettings(Gtk.Window):
         return page
 
     def build_applications_page(self):
-        page = self.page("Приложения", "Установленные программы и безопасное удаление пакетов.")
-        self.setting(page, "Установленные программы", "Список пакетов Debian с удалением через авторизацию", "Открыть список", self.show_applications)
+        page = self.page("Приложения", "Реальные графические программы из установленных .desktop-файлов.")
+        self.setting(page, "Установленные программы", "Только приложения, которые появляются в меню YangerOS", "Открыть список", self.show_applications)
         self.setting(page, "Центр приложений", "Запуск установщика AppImage и системного менеджера пакетов", "Открыть", lambda: run_bg("if command -v gdebi >/dev/null; then gdebi; else nm-connection-editor; fi"))
         return page
 
@@ -673,52 +673,60 @@ class YangerSettings(Gtk.Window):
             self.show_message("Аккаунт", "Команда pkexec недоступна в этой системе.", error=True)
 
     def show_applications(self):
-        dialog = Gtk.Dialog(title="Установленные программы", transient_for=self, modal=True)
+        dialog = Gtk.Dialog(title="Установленные приложения", transient_for=self, modal=True)
         dialog.set_default_size(700, 520)
         dialog.add_button("Закрыть", Gtk.ResponseType.CLOSE)
         content = dialog.get_content_area()
         content.set_border_width(10)
         content.set_spacing(8)
-        store = Gtk.ListStore(str)
+        store = Gtk.ListStore(str, str)
         tree = Gtk.TreeView(model=store)
-        tree.append_column(Gtk.TreeViewColumn("Пакет", Gtk.CellRendererText(), text=0))
+        tree.append_column(Gtk.TreeViewColumn("Приложение", Gtk.CellRendererText(), text=0))
+        tree.append_column(Gtk.TreeViewColumn("Desktop-файл", Gtk.CellRendererText(), text=1))
         tree.get_selection().set_mode(Gtk.SelectionMode.SINGLE)
         scroll = Gtk.ScrolledWindow()
         scroll.set_vexpand(True)
         scroll.add(tree)
         content.pack_start(scroll, True, True, 0)
-        remove = Gtk.Button(label="Удалить выбранный пакет")
-        content.pack_start(remove, False, False, 0)
+        status = Gtk.Label(xalign=0)
+        content.pack_start(status, False, False, 0)
+        refresh_button = Gtk.Button(label="Обновить список")
+        content.pack_start(refresh_button, False, False, 0)
 
         def refresh():
             store.clear()
-            result = subprocess.run(["dpkg-query", "-W", "-f=${binary:Package}\t${Status}\n"], capture_output=True, text=True)
-            packages = []
-            for line in result.stdout.splitlines():
-                parts = line.split("\t", 1)
-                if len(parts) == 2 and parts[1] == "install ok installed":
-                    packages.append(parts[0])
-            for package in sorted(packages):
-                store.append([package])
+            applications = {}
+            for directory in (Path("/usr/share/applications"), Path.home() / ".local/share/applications"):
+                for desktop_file in sorted(directory.glob("*.desktop")):
+                    try:
+                        values = {}
+                        in_entry = False
+                        for raw in desktop_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                            line = raw.strip()
+                            if line == "[Desktop Entry]":
+                                in_entry = True
+                                continue
+                            if line.startswith("["):
+                                in_entry = False
+                            if in_entry and line and not line.startswith("#") and "=" in line:
+                                key, value = line.split("=", 1)
+                                values[key.strip()] = value.strip()
+                    except OSError:
+                        continue
+                    if values.get("Type", "Application") != "Application":
+                        continue
+                    if values.get("NoDisplay", "").lower() == "true" or values.get("Hidden", "").lower() == "true":
+                        continue
+                    if not values.get("Exec") and values.get("DBusActivatable", "").lower() != "true":
+                        continue
+                    name = (values.get("Name[ru_RU]") or values.get("Name[ru]") or values.get("Name") or desktop_file.stem).strip()
+                    if name:
+                        applications[desktop_file.name] = (name, desktop_file.name)
+            for name, desktop_name in sorted(applications.values(), key=lambda item: item[0].casefold()):
+                store.append([name, desktop_name])
+            status.set_text(f"Найдено приложений: {len(applications)}")
 
-        def remove_selected(_button):
-            model, selected = tree.get_selection().get_selected()
-            if not selected:
-                self.show_message("Приложения", "Сначала выберите пакет.", error=True)
-                return
-            package = model[selected][0]
-            confirm = Gtk.MessageDialog(dialog, Gtk.DialogFlags.MODAL, Gtk.MessageType.WARNING,
-                                        Gtk.ButtonsType.OK_CANCEL, "Удалить пакет?")
-            confirm.format_secondary_text(package)
-            accepted = confirm.run() == Gtk.ResponseType.OK
-            confirm.destroy()
-            if accepted:
-                result = subprocess.run(["pkexec", "apt-get", "remove", "-y", package], capture_output=True, text=True)
-                if result.returncode != 0:
-                    self.show_message("Удаление", result.stderr.strip() or "Не удалось удалить пакет.", error=True)
-                refresh()
-
-        remove.connect("clicked", remove_selected)
+        refresh_button.connect("clicked", lambda _button: refresh())
         refresh()
         dialog.show_all()
         dialog.run()

@@ -53,7 +53,7 @@ fn read() -> State {
     for app in list("sink-inputs")? {
         let Some(index) = app["index"].as_u64() else { continue };
         let props = &app["properties"];
-        let name = ["application.name", "media.name", "application.process.binary"].iter()
+        let name = ["media.name", "application.name", "application.process.binary"].iter()
             .find_map(|k| props[*k].as_str()).unwrap_or("Приложение");
         out.push(Stream {
             target: Target::App(index as u32),
@@ -71,7 +71,7 @@ fn apply(target: Target, change: &Change) -> Result<(), String> {
         Target::App(i) => ("sink-input", i.to_string()),
     };
     let (what, value) = match change {
-        Change::Volume(v) => ("volume", format!("{}%", v.min(&150))),
+        Change::Volume(v) => ("volume", format!("{}%", (*v).min(150))),
         Change::Mute(m) => ("mute", u8::from(*m).to_string()),
     };
     pactl(&[&format!("set-{kind}-{what}"), &id, &value]).map(drop)

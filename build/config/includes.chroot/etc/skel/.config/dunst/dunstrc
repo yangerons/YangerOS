@@ -1,24 +1,30 @@
 [global]
     font = DejaVu Sans 9
     frame_width = 1
-    frame_color = "#3b82f6"
+    frame_color = "#ef4444"
     separator_color = frame
-    corner_radius = 6
+    corner_radius = 10
     offset = 12x46
     width = 300
     padding = 10
     horizontal_padding = 12
     timeout = 5
+    background = "#0d0f14"
+    foreground = "#f8fafc"
+    icon_theme = Papirus-Dark
+    markup = full
 
 [urgency_low]
-    background = "#181c24"
-    foreground = "#cbd5e1"
+    background = "#0d0f14"
+    foreground = "#94a3b8"
+    frame_color = "#161922"
 
 [urgency_normal]
-    background = "#181c24"
-    foreground = "#f1f5f9"
+    background = "#161922"
+    foreground = "#f8fafc"
+    frame_color = "#ef4444"
 
 [urgency_critical]
-    background = "#2a1215"
+    background = "#161922"
     foreground = "#fecaca"
     frame_color = "#ef4444"

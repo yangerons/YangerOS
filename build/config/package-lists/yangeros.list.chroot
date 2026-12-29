@@ -12,6 +12,7 @@ console-setup
 dbus
 dbus-x11
 polkitd
+pkexec
 udev
 ca-certificates
 iproute2
@@ -30,6 +31,7 @@ wget
 unzip
 7zip
 zstd
+zram-tools
 p7zip-full
 xarchiver
 cups-client

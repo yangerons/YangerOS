@@ -18,7 +18,7 @@ configuration {
 * {
     bg:       #0d0f14;
     bg-alt:   #161922;
-    bg-sel:   #222736;
+    bg-sel:   #242938;
     fg:       #e2e8f0;
     fg-dim:   #8b95a7;
     accent:   #ef4444;
@@ -35,11 +35,11 @@ window {
     anchor: south west;
     x-offset: 6px;
     y-offset: -46px;
-    width: 440px;
+    width: 460px;
     background-color: @bg;
     border: 1px;
     border-color: #242938;
-    border-radius: 12px;
+    border-radius: 14px;
 }
 
 mainbox {

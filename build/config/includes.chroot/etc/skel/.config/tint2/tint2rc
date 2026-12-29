@@ -13,25 +13,25 @@ border_color_hover = #ef4444 100
 # 2: активное окно
 rounded = 6
 border_width = 0
-background_color = #222736 100
+background_color = #161922 100
 border_color = #000000 0
-background_color_hover = #2b3144 100
+background_color_hover = #242938 100
 border_color_hover = #000000 0
 
 # 3: обычное окно
 rounded = 6
 border_width = 0
-background_color = #ffffff 0
+background_color = #161922 0
 border_color = #000000 0
-background_color_hover = #ffffff 9
+background_color_hover = #161922 12
 border_color_hover = #000000 0
 
 # 4: окно требует внимания
 rounded = 6
 border_width = 0
-background_color = #b45309 80
+background_color = #ef4444 80
 border_color = #000000 0
-background_color_hover = #c2610f 90
+background_color_hover = #ef4444 90
 border_color_hover = #000000 0
 
 # 5: подсказки
@@ -45,14 +45,14 @@ border_color_hover = #242938 100
 # 6: кнопки, часы, трей (прозрачные, подсвечиваются при наведении)
 rounded = 6
 border_width = 0
-background_color = #ffffff 0
+background_color = #161922 0
 border_color = #000000 0
-background_color_hover = #ffffff 10
+background_color_hover = #161922 12
 border_color_hover = #000000 0
 
 # ---------- Панель ----------
 panel_items = PPLTSC
-panel_size = 72% 42
+panel_size = 78% 42
 panel_margin = 0 6
 panel_padding = 6 4 4
 panel_background_id = 1
