@@ -24,6 +24,10 @@ fn row(title: &str, note: &str, note_class: &str) -> gtk::Box {
 }
 
 fn friends(p: &gtk::Box, data: &Data) {
+    let open = gtk::Button::with_label("Открыть друзей в Steam");
+    open.set_halign(gtk::Align::Start);
+    open.connect_clicked(|_| steam::open_url("steam://open/friends"));
+    p.add(&open);
     let note = label("", "dim");
     p.add(&note);
     let list = gtk::Box::new(gtk::Orientation::Vertical, 8);
@@ -33,7 +37,11 @@ fn friends(p: &gtk::Box, data: &Data) {
     }
     let key = std::env::var("STEAM_API_KEY").unwrap_or_default();
     if key.is_empty() || data.steam_id == 0 {
-        note.set_text("Чтобы видеть статусы, задайте переменную STEAM_API_KEY и перезапустите.");
+        note.set_text(if data.found {
+            "Кто сейчас в сети, видно в окне друзей Steam."
+        } else {
+            "Steam не найден. Установите его и войдите в аккаунт."
+        });
         return;
     }
     note.set_text("Загружаю статусы…");
@@ -76,6 +84,14 @@ fn play(root: &Path, id: u32) {
     }
 }
 
+/// Пароль и QR-код вводятся только в окне самого Steam: оболочка их не видит.
+fn open_login(root: &Path) {
+    let exe = if cfg!(windows) { root.join("steam.exe") } else { "steam".into() };
+    if let Err(e) = steam::command(&exe.to_string_lossy()).spawn() {
+        eprintln!("Не удалось открыть Steam: {e}");
+    }
+}
+
 fn details(g: &Game) -> String {
     let done = match g.achievements {
         Some((a, t)) if t > 0 => format!("{a} из {t}"),
@@ -83,6 +99,22 @@ fn details(g: &Game) -> String {
     };
     format!("Время в игре: {:.1} ч\nДостижения: {done}\nРазмер на диске: {:.1} ГБ",
         g.minutes as f64 / 60.0, g.size as f64 / 1e9)
+}
+
+fn card(g: &Game) -> gtk::Box {
+    let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    b.style_context().add_class("card");
+    let image = match g.cover.as_ref().and_then(|p| Pixbuf::from_file_at_scale(p, 120, 180, false).ok()) {
+        Some(pb) => gtk::Image::from_pixbuf(Some(&pb)),
+        None => gtk::Image::from_icon_name(Some("applications-games"), gtk::IconSize::Dialog),
+    };
+    image.set_size_request(120, 180);
+    b.add(&image);
+    let name = gtk::Label::new(Some(&g.name));
+    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    name.set_max_width_chars(14);
+    b.add(&name);
+    b
 }
 
 fn library(data: Rc<Data>) -> gtk::Box {
@@ -113,7 +145,7 @@ fn library(data: Rc<Data>) -> gtk::Box {
     left.pack_start(&scroll, true, true, 0);
 
     let banner = gtk::Image::new();
-    let title = label("Установленных игр не найдено", "title");
+    let title = label(if data.found { "Установленных игр не найдено" } else { "Steam не найден" }, "title");
     let info = label("", "dim");
     let button = gtk::Button::with_label("ИГРАТЬ");
     button.style_context().add_class("play");
@@ -125,6 +157,25 @@ fn library(data: Rc<Data>) -> gtk::Box {
     right.add(&title);
     right.add(&button);
     right.add(&info);
+    info.style_context().add_class("stats");
+
+    // Карточки всех игр: щелчок выбирает игру в списке слева.
+    let grid = gtk::FlowBox::new();
+    grid.set_max_children_per_line(8);
+    grid.set_column_spacing(10);
+    grid.set_row_spacing(10);
+    grid.set_homogeneous(true);
+    grid.set_valign(gtk::Align::Start);
+    grid.set_selection_mode(gtk::SelectionMode::None);
+    for g in &data.games {
+        grid.add(&card(g));
+    }
+    let l = list.clone();
+    grid.connect_child_activated(move |_, child| {
+        l.select_row(l.row_at_index(child.index()).as_ref());
+    });
+    right.add(&label("Все игры", "section"));
+    right.add(&grid);
 
     let current = Rc::new(Cell::new(0));
     let (c, d) = (current.clone(), data.clone());
@@ -177,6 +228,9 @@ fn main() {
         eprintln!("GTK: {e}");
         return;
     }
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_application_prefer_dark_theme(true);
+    }
     let css = gtk::CssProvider::new();
     if let Err(e) = css.load_from_data(include_bytes!("style.css")) {
         eprintln!("CSS: {e}");
@@ -213,6 +267,8 @@ fn main() {
     nav(&right, "Баланс", "small", || steam::open_url("steam://openurl/https://store.steampowered.com/account/"));
     nav(&right, "Уведомления", "small", || steam::open_url("steam://openurl/https://steamcommunity.com/my/notifications"));
     nav(&right, "Друзья", "small", tab("friends"));
+    let d = data.clone();
+    nav(&right, "Войти через Steam", "small", move || open_login(&d.root));
     top.pack_end(&right, false, false, 0);
 
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);

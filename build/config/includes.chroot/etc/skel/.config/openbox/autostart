@@ -20,8 +20,8 @@ xcape -e 'Super_L=Alt_L|F1' &
 # Bottom taskbar
 tint2 &
 
-# Network management applet
-nm-applet &
+# NetworkManager remains available through nmcli and Yanger Settings.
+# nm-applet is intentionally not started: it consumes RAM while idle.
 
 # Lightweight notification daemon
 command -v dunst >/dev/null 2>&1 && dunst &

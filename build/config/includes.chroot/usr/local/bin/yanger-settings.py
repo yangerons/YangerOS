@@ -13,6 +13,7 @@ from gi.repository import Gtk, Gdk
 
 PICOM_CONFIG = Path.home() / ".config" / "picom" / "picom.conf"
 TINT2_CONFIG = Path.home() / ".config" / "tint2" / "tint2rc"
+TASKMGR = Path("/usr/local/bin/yanger-taskmgr.py")
 
 
 CSS = """
@@ -142,20 +143,21 @@ class YangerSettings(Gtk.Window):
 
     def build_system_page(self):
         page = self.page("Система", "Экран, звук, уведомления, питание и контроль ресурсов.")
-        self.setting(page, "Экран", "Разрешение и расположение мониторов", "Открыть", lambda: run_bg("lxrandr"))
+        self.setting(page, "Экран", "Разрешение, герцовка и режимы мониторов", "Настроить", self.screen_dialog)
         self.setting(page, "Звук", "Громкость и устройства ALSA", "Открыть", lambda: open_terminal("alsamixer"))
-        self.setting(page, "Уведомления", "Перезапустить лёгкий демон уведомлений", "Перезапустить", lambda: run_bg("pkill -x dunst; dunst >/dev/null 2>&1 &"))
+        self.setting(page, "Уведомления", "Перезапустить лёгкий демон уведомлений", "Перезапустить", self.restart_dunst)
         self.setting(page, "Питание", "Выключение, перезагрузка и блокировка", "Открыть", lambda: run_bg("/usr/local/bin/yanger-powermenu"))
-        self.setting(page, "Диспетчер задач", "Процессы, автозапуск и использование памяти", "Открыть", lambda: run_bg("python3 /usr/local/bin/yanger-taskmgr.py"))
+        self.setting(page, "Диспетчер задач", "Процессы, автозапуск и использование памяти", "Открыть", self.open_task_manager)
         self.setting(page, "Пользователи", "Добавить аккаунт для выбора на экране входа LightDM", "Создать аккаунт", self.create_account_dialog)
         return page
 
     def build_devices_page(self):
         page = self.page("Устройства", "Настройка мыши, клавиатуры, принтеров и USB.")
-        self.setting(page, "Мышь", "Список устройств ввода и их параметры", "Открыть", lambda: open_terminal("if command -v xinput >/dev/null; then xinput list; else echo 'xinput не установлен'; fi; read -r"))
-        self.setting(page, "Клавиатура", "Текущая раскладка и переключение US/RU", "Открыть", lambda: open_terminal("setxkbmap -query; echo; echo 'Alt+Shift переключает раскладку'; read -r"))
-        self.setting(page, "Принтеры", "Системные принтеры (если подключены)", "Открыть", self.open_printers)
-        self.setting(page, "USB", "Подключённые USB-устройства", "Показать", lambda: open_terminal("if command -v lsusb >/dev/null; then lsusb; else echo 'lsusb не установлен'; fi; read -r"))
+        self.setting(page, "Мышь", "Скорость указателя и чувствительность устройств", "Настроить", self.mouse_dialog)
+        self.setting(page, "Клавиатура", "Раскладки US/RU/UA и комбинация переключения", "Настроить", self.keyboard_dialog)
+        if self.has_printers():
+            self.setting(page, "Принтеры", "Подключённые системные принтеры", "Открыть", self.open_printers)
+        self.setting(page, "USB", "Подключённые USB-устройства", "Показать", self.show_usb)
         return page
 
     def build_network_page(self):
@@ -228,6 +230,335 @@ class YangerSettings(Gtk.Window):
     def process_running(name):
         return subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
+    def open_task_manager(self):
+        try:
+            subprocess.Popen(["python3", str(TASKMGR)], start_new_session=True)
+        except OSError as error:
+            self.show_message("Диспетчер задач", str(error), error=True)
+
+    def restart_dunst(self):
+        run_bg("pkill -x dunst 2>/dev/null || true; dunst >/dev/null 2>&1 &")
+
+    @staticmethod
+    def has_printers():
+        try:
+            result = subprocess.run(["lpstat", "-p"], capture_output=True, text=True)
+        except OSError:
+            return False
+        return result.returncode == 0 and bool(re.search(r"(?m)^printer\s+", result.stdout))
+
+    @staticmethod
+    def xrandr_outputs():
+        try:
+            result = subprocess.run(["xrandr", "--query"], capture_output=True, text=True)
+        except OSError as error:
+            return {}, str(error)
+        if result.returncode != 0:
+            return {}, result.stderr.strip() or "xrandr не смог прочитать конфигурацию экрана."
+
+        outputs = {}
+        current = None
+        for line in result.stdout.splitlines():
+            match = re.match(r"^(\S+) connected(?:\s|$)", line)
+            if match:
+                current = match.group(1)
+                outputs[current] = {}
+                continue
+            if current is None:
+                continue
+            match = re.match(r"^\s+(\d+x\d+)\s+(.+)$", line)
+            if not match:
+                continue
+            rates = re.findall(r"(?<!\d)(\d+(?:\.\d+)?)(?:[*+])?", match.group(2))
+            outputs[current][match.group(1)] = list(dict.fromkeys(rates))
+        return outputs, ""
+
+    def screen_dialog(self):
+        outputs, error = self.xrandr_outputs()
+        if error:
+            self.show_message("Экран", error, error=True)
+            return
+        if not outputs:
+            self.show_message("Экран", "Подключённые мониторы не найдены.", error=True)
+            return
+
+        dialog = Gtk.Dialog(title="Настройка экрана", transient_for=self, modal=True)
+        dialog.set_default_size(520, 360)
+        dialog.add_button("Закрыть", Gtk.ResponseType.CLOSE)
+        content = dialog.get_content_area()
+        content.set_border_width(12)
+        content.set_spacing(8)
+
+        output_combo = Gtk.ComboBoxText()
+        for output in outputs:
+            output_combo.append(output, output)
+        output_combo.set_active(0)
+        resolution_combo = Gtk.ComboBoxText()
+        refresh_combo = Gtk.ComboBoxText()
+        manual_resolution = Gtk.Entry()
+        manual_resolution.set_placeholder_text("например, 1920x1080")
+        manual_refresh = Gtk.Entry()
+        manual_refresh.set_placeholder_text("например, 75")
+
+        def add_row(label, widget):
+            content.pack_start(Gtk.Label(label=label, xalign=0), False, False, 0)
+            content.pack_start(widget, False, False, 0)
+
+        add_row("Монитор", output_combo)
+        add_row("Разрешение", resolution_combo)
+        add_row("Герцовка", refresh_combo)
+
+        standard_button = Gtk.Button(label="Применить выбранный режим")
+        content.pack_start(standard_button, False, False, 4)
+        content.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 4)
+        content.pack_start(Gtk.Label(label="Ручной режим / разгон герцовки", xalign=0), False, False, 0)
+        add_row("Разрешение", manual_resolution)
+        add_row("Герцовка (Гц)", manual_refresh)
+        custom_button = Gtk.Button(label="Добавить режим через cvt")
+        content.pack_start(custom_button, False, False, 4)
+        warning = Gtk.Label(label="Разгон частоты может погасить экран или повредить монитор. Используйте только безопасные значения.", xalign=0)
+        warning.set_line_wrap(True)
+        warning.get_style_context().add_class("subtitle")
+        content.pack_start(warning, False, False, 0)
+
+        def refresh_modes(*_args):
+            output = output_combo.get_active_id()
+            resolution_combo.remove_all()
+            refresh_combo.remove_all()
+            if not output:
+                return
+            for resolution in outputs[output]:
+                resolution_combo.append(resolution, resolution)
+            resolution_combo.set_active(0)
+            if resolution_combo.get_active_id():
+                for rate in outputs[output][resolution_combo.get_active_id()]:
+                    refresh_combo.append(rate, rate)
+                refresh_combo.set_active(0)
+
+        def refresh_rates(*_args):
+            output = output_combo.get_active_id()
+            resolution = resolution_combo.get_active_id()
+            refresh_combo.remove_all()
+            if output and resolution:
+                for rate in outputs[output].get(resolution, []):
+                    refresh_combo.append(rate, rate)
+                refresh_combo.set_active(0)
+
+        def apply_standard(_button):
+            output = output_combo.get_active_id()
+            resolution = resolution_combo.get_active_id()
+            rate = refresh_combo.get_active_id()
+            if not output or not resolution:
+                self.show_message("Экран", "Выберите монитор и разрешение.", error=True)
+                return
+            command = ["xrandr", "--output", output, "--mode", resolution]
+            if rate:
+                command.extend(["--rate", rate])
+            result = subprocess.run(command, capture_output=True, text=True)
+            if result.returncode != 0:
+                self.show_message("Экран", result.stderr.strip() or "Не удалось применить режим.", error=True)
+            else:
+                self.show_message("Экран", "Режим экрана применён.")
+
+        def apply_custom(_button):
+            output = output_combo.get_active_id()
+            mode = manual_resolution.get_text().strip()
+            rate = manual_refresh.get_text().strip()
+            match = re.fullmatch(r"(\d{3,5})x(\d{3,5})", mode)
+            if not output or not match or not re.fullmatch(r"\d+(?:\.\d+)?", rate):
+                self.show_message("Экран", "Введите разрешение в формате 1920x1080 и частоту, например 75.", error=True)
+                return
+            confirm = Gtk.MessageDialog(dialog, Gtk.DialogFlags.MODAL, Gtk.MessageType.WARNING,
+                                        Gtk.ButtonsType.OK_CANCEL, "Опасный режим экрана")
+            confirm.format_secondary_text("cvt/xrandr --newmode изменит режим только на текущий сеанс. Неподдерживаемая частота может привести к потере изображения.")
+            accepted = confirm.run() == Gtk.ResponseType.OK
+            confirm.destroy()
+            if not accepted:
+                return
+            try:
+                cvt = subprocess.run(["cvt", match.group(1), match.group(2), rate], capture_output=True, text=True)
+            except OSError as error:
+                self.show_message("Экран", f"Команда cvt недоступна: {error}", error=True)
+                return
+            modeline = next((line for line in cvt.stdout.splitlines() if re.match(r"^\s*Modeline\s+\"", line)), "")
+            modeline_match = re.match(r"^\s*Modeline\s+\"([^\"]+)\"\s+(.+)$", modeline)
+            if cvt.returncode != 0 or not modeline_match:
+                self.show_message("Экран", cvt.stderr.strip() or "cvt не смог создать modeline.", error=True)
+                return
+            mode_name = modeline_match.group(1)
+            modeline_values = shlex.split(modeline_match.group(2))
+            newmode = subprocess.run(["xrandr", "--newmode", mode_name, *modeline_values], capture_output=True, text=True)
+            if newmode.returncode != 0 and "already exists" not in newmode.stderr.lower():
+                self.show_message("Экран", newmode.stderr.strip() or "Не удалось добавить новый режим.", error=True)
+                return
+            addmode = subprocess.run(["xrandr", "--addmode", output, mode_name], capture_output=True, text=True)
+            if addmode.returncode != 0 and "already" not in addmode.stderr.lower():
+                self.show_message("Экран", addmode.stderr.strip() or "Не удалось связать режим с монитором.", error=True)
+                return
+            applied = subprocess.run(["xrandr", "--output", output, "--mode", mode_name], capture_output=True, text=True)
+            if applied.returncode != 0:
+                self.show_message("Экран", applied.stderr.strip() or "Не удалось применить ручной режим.", error=True)
+            else:
+                self.show_message("Экран", f"Ручной режим {mode_name} применён до следующего входа в систему.")
+
+        output_combo.connect("changed", refresh_modes)
+        resolution_combo.connect("changed", refresh_rates)
+        standard_button.connect("clicked", apply_standard)
+        custom_button.connect("clicked", apply_custom)
+        refresh_modes()
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    def mouse_dialog(self):
+        try:
+            result = subprocess.run(["xinput", "list", "--short"], capture_output=True, text=True)
+        except OSError as error:
+            self.show_message("Мышь", str(error), error=True)
+            return
+        pointers = re.findall(r"id=(\d+).*slave\s+pointer", result.stdout, re.IGNORECASE)
+        dialog = Gtk.Dialog(title="Настройка мыши", transient_for=self, modal=True)
+        dialog.add_button("Закрыть", Gtk.ResponseType.CLOSE)
+        content = dialog.get_content_area()
+        content.set_border_width(12)
+        content.set_spacing(8)
+        content.pack_start(Gtk.Label(label=result.stdout.strip() or "Устройства ввода не найдены.", xalign=0), False, False, 0)
+        speed = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.25, 3.0, 0.05)
+        speed.set_value(1.0)
+        sensitivity = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, -1.0, 1.0, 0.05)
+        sensitivity.set_value(0.0)
+        for label, scale in (("Скорость указателя (xset m)", speed), ("Чувствительность libinput (xinput)", sensitivity)):
+            content.pack_start(Gtk.Label(label=label, xalign=0), False, False, 0)
+            scale.set_value_pos(Gtk.PositionType.RIGHT)
+            content.pack_start(scale, False, False, 0)
+        apply_button = Gtk.Button(label="Применить")
+        content.pack_start(apply_button, False, False, 4)
+
+        def apply(_button):
+            errors = []
+            xset = subprocess.run(["xset", "m", f"{speed.get_value():.2f}", "10"], capture_output=True, text=True)
+            if xset.returncode != 0:
+                errors.append(xset.stderr.strip() or "xset m не выполнен")
+            for device_id in pointers:
+                prop = subprocess.run(["xinput", "--set-prop", device_id, "libinput Accel Speed", f"{sensitivity.get_value():.2f}"],
+                                      capture_output=True, text=True)
+                if prop.returncode != 0 and "property" not in prop.stderr.lower():
+                    errors.append(prop.stderr.strip())
+            if errors:
+                self.show_message("Мышь", "\n".join(filter(None, errors)), error=True)
+            else:
+                self.show_message("Мышь", "Скорость и чувствительность применены.")
+
+        apply_button.connect("clicked", apply)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    def keyboard_dialog(self):
+        dialog = Gtk.Dialog(title="Настройка клавиатуры", transient_for=self, modal=True)
+        dialog.add_button("Закрыть", Gtk.ResponseType.CLOSE)
+        content = dialog.get_content_area()
+        content.set_border_width(12)
+        content.set_spacing(8)
+        presets = (("us,ru", "US + RU"), ("us,ru,ua", "US + RU + UA"),
+                   ("us,ru,ua,de", "US + RU + UA + DE"), ("us,ru,pl", "US + RU + PL"))
+        preset_combo = Gtk.ComboBoxText()
+        for layouts, title in presets:
+            preset_combo.append(layouts, title)
+        preset_combo.set_active(0)
+        layouts = Gtk.Entry()
+        layouts.set_text("us,ru")
+        layouts.set_placeholder_text("коды раскладок через запятую: us,ru,ua")
+        switch_combo = Gtk.ComboBoxText()
+        switches = (("grp:alt_shift_toggle", "Alt+Shift"), ("grp:ctrl_shift_toggle", "Ctrl+Shift"),
+                    ("grp:win_space_toggle", "Win+Space"))
+        for option, title in switches:
+            switch_combo.append(option, title)
+        switch_combo.set_active(0)
+        for label, widget in (("Набор раскладок", preset_combo), ("Раскладки вручную", layouts),
+                              ("Комбинация переключения", switch_combo)):
+            content.pack_start(Gtk.Label(label=label, xalign=0), False, False, 0)
+            content.pack_start(widget, False, False, 0)
+        apply_button = Gtk.Button(label="Применить раскладки")
+        content.pack_start(apply_button, False, False, 4)
+
+        def choose_preset(_combo):
+            if preset_combo.get_active_id():
+                layouts.set_text(preset_combo.get_active_id())
+
+        def apply(_button):
+            selected = layouts.get_text().strip().lower()
+            if not re.fullmatch(r"[a-z0-9_+-]+(?:,[a-z0-9_+-]+)*", selected):
+                self.show_message("Клавиатура", "Используйте коды раскладок через запятую, например us,ru,ua.", error=True)
+                return
+            option = switch_combo.get_active_id()
+            result = subprocess.run(["setxkbmap", "-layout", selected, "-option", option], capture_output=True, text=True)
+            if result.returncode != 0:
+                self.show_message("Клавиатура", result.stderr.strip() or "Не удалось применить раскладки.", error=True)
+                return
+            autostart = Path.home() / ".config" / "openbox" / "autostart"
+            try:
+                text = autostart.read_text(encoding="utf-8") if autostart.exists() else ""
+                line = f"setxkbmap -layout {selected} -option {option} &"
+                pattern = r"(?m)^\s*setxkbmap\s+-layout\s+[^\n]+$"
+                if re.search(pattern, text):
+                    text = re.sub(pattern, line, text, count=1)
+                else:
+                    text = text.rstrip("\n") + "\n\n# Keyboard layouts configured in Yanger Settings\n" + line + "\n"
+                autostart.parent.mkdir(parents=True, exist_ok=True)
+                autostart.write_text(text, encoding="utf-8", newline="\n")
+                self.show_message("Клавиатура", "Раскладки применены и сохранены для следующего входа.")
+            except OSError as error:
+                self.show_message("Клавиатура", f"Раскладки применены, но не сохранены: {error}", error=True)
+
+        preset_combo.connect("changed", choose_preset)
+        apply_button.connect("clicked", apply)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    def show_usb(self):
+        try:
+            result = subprocess.run(["lsusb"], capture_output=True, text=True)
+        except OSError as error:
+            self.show_message("USB", str(error), error=True)
+            return
+        dialog = Gtk.Dialog(title="USB-устройства", transient_for=self, modal=True)
+        dialog.set_default_size(680, 420)
+        dialog.add_button("Закрыть", Gtk.ResponseType.CLOSE)
+        text_view = Gtk.TextView()
+        text_view.set_editable(False)
+        text_view.set_monospace(True)
+        text_view.get_buffer().set_text(result.stdout.strip() or result.stderr.strip() or "USB-устройства не найдены.")
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_border_width(10)
+        scroll.add(text_view)
+        dialog.get_content_area().pack_start(scroll, True, True, 0)
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    @staticmethod
+    def current_wallpaper():
+        configs = sorted(Path.home().glob(".config/pcmanfm/*/desktop-items-*.conf"))
+        for config in configs:
+            try:
+                for line in config.read_text(encoding="utf-8").splitlines():
+                    if line.startswith("wallpaper="):
+                        wallpaper = line.partition("=")[2].strip()
+                        if wallpaper and Path(wallpaper).is_file():
+                            return wallpaper
+            except OSError:
+                continue
+        return None
+
+    def refresh_wallpaper(self):
+        wallpaper = self.current_wallpaper()
+        if wallpaper:
+            # --set-wallpaper talks to the existing desktop process and never
+            # kills or restarts pcmanfm --desktop.
+            run_bg("sleep 0.2; pcmanfm --set-wallpaper=" + shlex.quote(wallpaper))
+
     def apply_effects(self):
         try:
             PICOM_CONFIG.parent.mkdir(parents=True, exist_ok=True)
@@ -241,6 +572,7 @@ class YangerSettings(Gtk.Window):
             text = re.sub(r"(?m)^(\s*)shadow-opacity\s*=\s*[0-9.]+;", rf"\1shadow-opacity = {opacity:.2f};", text, count=1)
             PICOM_CONFIG.write_text(text, encoding="utf-8", newline="\n")
             run_bg("pkill -x picom 2>/dev/null || true")
+            self.refresh_wallpaper()
             if self.picom_enabled.get_active():
                 run_bg("picom --config ~/.config/picom/picom.conf -b")
             self.show_message("Picom", "Параметры эффектов применены.")
@@ -277,6 +609,7 @@ class YangerSettings(Gtk.Window):
     def game_mode(self):
         if self.process_running("picom"):
             run_bg("pkill -x picom; pkill -x dunst")
+            self.refresh_wallpaper()
             self.show_message("Игровой режим", "Picom и уведомления отключены. Максимум FPS включён.")
         else:
             run_bg("dunst >/dev/null 2>&1 &")

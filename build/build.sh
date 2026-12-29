@@ -121,12 +121,22 @@ if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-browser/Cargo.toml" ]; then
             step_ok "1. Собран YangerFiles"
         fi
     fi
+
+    # Build YangerMixer
+    if [ -f "$WORKDIR/config/includes.chroot/opt/yanger-mixer/Cargo.toml" ]; then
+        mkdir -p "$WORKDIR/chroot/opt"
+        cp -a "$WORKDIR/config/includes.chroot/opt/yanger-mixer" "$WORKDIR/chroot/opt/"
+        if [ ! -f "$WORKDIR/chroot/usr/local/bin/yanger-mixer" ] || [ "$WORKDIR/config/includes.chroot/opt/yanger-mixer/src/main.rs" -nt "$WORKDIR/chroot/usr/local/bin/yanger-mixer" ]; then
+            chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c "cd /opt/yanger-mixer && cargo generate-lockfile && (cargo update field-offset --precise 0.3.6 || true) && cargo build --release && bin=\$(find target/release -maxdepth 1 -type f -executable | head -n 1) && cp \"\$bin\" /usr/local/bin/yanger-mixer && chmod 755 /usr/local/bin/yanger-mixer" >>"$LOG" 2>&1
+            step_ok "1. Собран YangerMixer"
+        fi
+    fi
 fi
 
 # Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
 chroot "$WORKDIR/chroot" dpkg --add-architecture i386 || true
 MISSING=""
-for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer; do
+for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd p7zip-full xarchiver; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
@@ -228,6 +238,13 @@ fi
 if [ -f "$WORKDIR/chroot/usr/share/applications/pcmanfm.desktop" ]; then
     sed -i 's/^Name=.*/Name=Файловый менеджер/; s/^Name\[ru\]=.*/Name[ru]=Файловый менеджер/' "$WORKDIR/chroot/usr/share/applications/pcmanfm.desktop"
 fi
+# Steam is available on demand through its launcher, but must not consume RAM
+# in every live session through a package-provided XDG autostart entry.
+for f in "$WORKDIR/chroot/etc/xdg/autostart/"*steam*.desktop; do
+    if [ -f "$f" ] && ! grep -q '^Hidden=true$' "$f"; then
+        echo "Hidden=true" >> "$f"
+    fi
+done
 chroot "$WORKDIR/chroot" /bin/bash -c '
 for svc in bluetooth.service cups.service avahi-daemon.service ModemManager.service cron.service atd.service packagekit.service; do
     systemctl disable "$svc" 2>/dev/null || true

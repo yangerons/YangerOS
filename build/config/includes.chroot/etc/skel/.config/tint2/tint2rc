@@ -64,6 +64,8 @@ wm_menu = 1
 panel_shrink = 0
 strut_policy = none
 autohide = 0
+autohide_show_timeout = 0.25
+autohide_hide_timeout = 1.2
 mouse_effects = 1
 font_shadow = 0
 

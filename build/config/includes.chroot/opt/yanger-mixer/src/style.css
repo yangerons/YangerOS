@@ -1,0 +1,45 @@
+/* Общий стиль YangerOS: одинаков во всех приложениях */
+@define-color bg #0d0f14;
+@define-color card #161922;
+@define-color line #242938;
+@define-color accent #ef4444;
+@define-color accent_hover #dc2626;
+@define-color text #e8eaed;
+@define-color muted #9aa0a6;
+
+window, dialog, messagedialog { background-color: @bg; color: @text; }
+stack, viewport, scrolledwindow, list, flowbox, box { border-color: @line; }
+viewport, list, flowbox { background-color: transparent; }
+scrolledwindow, viewport, frame, frame > border { border: none; box-shadow: none; }
+overshoot, undershoot { background: none; box-shadow: none; }
+label { color: @text; }
+.dim, .status, .status label { color: @muted; }
+.title { font-size: 22px; font-weight: bold; }
+.row { background-color: @card; border: 1px solid @line; border-radius: 10px; padding: 12px 14px; }
+
+button { background-image: none; background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 6px 14px; transition: all 180ms ease; }
+button:hover { background-color: @line; }
+button:focus { border-color: @accent; }
+button:checked { background-color: @accent; border-color: @accent; }
+button:checked:hover { background-color: @accent_hover; }
+button:disabled, button:disabled label { color: @muted; }
+
+entry { background-image: none; background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; box-shadow: none; padding: 5px 10px; caret-color: @text; transition: border-color 180ms ease; }
+entry:focus { border-color: @accent; box-shadow: none; }
+selection { background-color: @accent; color: @text; }
+
+menu, popover, tooltip { background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; padding: 4px; }
+menuitem { border-radius: 6px; padding: 6px 12px; }
+menuitem:hover { background-color: @accent; }
+
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider { background-color: #343a4c; border: 2px solid transparent; border-radius: 8px; min-width: 6px; min-height: 6px; }
+scrollbar slider:hover { background-color: @muted; }
+separator { background-color: @line; }
+
+button:checked label { color: @text; font-weight: bold; }
+scale trough { background-color: @line; border: none; border-radius: 4px; min-height: 6px; }
+scale highlight { background-color: @accent; border: none; border-radius: 4px; }
+scale slider { background-image: none; background-color: @text; border: 3px solid @accent; border-radius: 50%; box-shadow: none; min-width: 12px; min-height: 12px; transition: all 180ms ease; }
+scale slider:hover { border-color: @accent_hover; }
+scale mark indicator { background-color: @muted; }

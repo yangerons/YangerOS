@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Микшер громкости
+Comment=Микшер громкости YangerOS
+Exec=/usr/local/bin/yanger-mixer
+Icon=audio-volume-high
+Terminal=false
+Type=Application
+Categories=AudioVideo;Audio;Mixer;
+StartupNotify=false

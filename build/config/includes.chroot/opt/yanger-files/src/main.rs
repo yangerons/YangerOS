@@ -249,8 +249,8 @@ fn column(view: &gtk::TreeView, title: &str, index: i32, width: i32) {
     c.set_resizable(true);
     c.set_min_width(width);
     let text = gtk::CellRendererText::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&c, &text, true);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&c, &text, "text", index);
+    c.pack_start(&text, true);
+    c.add_attribute(&text, "text", index);
     view.append_column(&c);
 }
 
@@ -297,11 +297,11 @@ fn sidebar(app: &Rc<App>, home: &Path) -> gtk::TreeView {
     tree.set_activate_on_single_click(true);
     let c = gtk::TreeViewColumn::new();
     let icon = gtk::CellRendererPixbuf::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&c, &icon, false);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&c, &icon, "icon-name", 0);
+    c.pack_start(&icon, false);
+    c.add_attribute(&icon, "icon-name", 0);
     let text = gtk::CellRendererText::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&c, &text, true);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&c, &text, "text", 1);
+    c.pack_start(&text, true);
+    c.add_attribute(&text, "text", 1);
     tree.append_column(&c);
     tree.expand_all();
 
@@ -375,6 +375,9 @@ fn main() {
         eprintln!("GTK: {e}");
         return;
     }
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_application_prefer_dark_theme(true);
+    }
     let css = gtk::CssProvider::new();
     if let Err(e) = css.load_from_data(include_bytes!("style.css")) {
         eprintln!("CSS: {e}");
@@ -389,11 +392,11 @@ fn main() {
     name.set_title("Имя");
     name.set_expand(true);
     let icon = gtk::CellRendererPixbuf::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&name, &icon, false);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&name, &icon, "icon-name", 0);
+    name.pack_start(&icon, false);
+    name.add_attribute(&icon, "icon-name", 0);
     let text = gtk::CellRendererText::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&name, &text, true);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&name, &text, "text", 1);
+    name.pack_start(&text, true);
+    name.add_attribute(&text, "text", 1);
     view.append_column(&name);
     column(&view, "Дата изменения", 2, 140);
     column(&view, "Тип", 3, 130);

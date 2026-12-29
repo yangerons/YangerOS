@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Микшер громкости
+Exec=yangermixer
+Icon=audio-volume-high
+Categories=AudioVideo;Settings;

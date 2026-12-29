@@ -103,6 +103,7 @@ pub struct Game {
     pub size: u64,
     pub minutes: u64,
     pub banner: Option<PathBuf>,
+    pub cover: Option<PathBuf>,
     pub achievements: Option<(u64, u64)>,
 }
 pub struct Friend { pub id: u64, pub name: String }
@@ -180,7 +181,8 @@ pub fn load() -> Data {
                 name,
                 size: app.num("SizeOnDisk"),
                 minutes: played.get(&id).copied().unwrap_or(0),
-                banner: banner(&root, id),
+                banner: art(&root, id, &["library_hero.jpg", "library_header.jpg", "header.jpg"]),
+                cover: art(&root, id, &["library_600x900.jpg", "library_capsule.jpg"]),
                 achievements: achievements(&root, account, id),
             });
         }
@@ -190,15 +192,15 @@ pub fn load() -> Data {
 }
 
 /// Обложка из локального кэша; расположение зависит от версии Steam.
-fn banner(root: &Path, id: u32) -> Option<PathBuf> {
+fn art(root: &Path, id: u32, names: &[&str]) -> Option<PathBuf> {
     let cache = root.join("appcache/librarycache");
     let mut dirs = vec![cache.join(id.to_string())];
     if let Ok(sub) = fs::read_dir(&dirs[0]) {
         dirs.extend(sub.flatten().map(|e| e.path()).filter(|p| p.is_dir()));
     }
-    ["library_hero.jpg", "library_header.jpg", "header.jpg"].iter()
+    names.iter()
         .flat_map(|n| dirs.iter().map(move |d| d.join(n)))
-        .chain([cache.join(format!("{id}_library_hero.jpg")), cache.join(format!("{id}_header.jpg"))])
+        .chain(names.iter().map(|n| cache.join(format!("{id}_{n}"))))
         .find(|p| p.is_file())
 }
 

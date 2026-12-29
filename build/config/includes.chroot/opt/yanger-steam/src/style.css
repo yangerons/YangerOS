@@ -1,19 +1,55 @@
-window { background-color: #1b2838; color: #c7d5e0; }
-label { color: #c7d5e0; }
-.topbar { background-color: #171a21; padding: 8px 12px; }
-.sidebar { background-color: #171a21; padding: 8px; }
-.sidebar list { background-color: #171a21; }
-.sidebar row { padding: 6px 8px; }
-.sidebar row:selected { background-color: #2a475e; }
-entry { background-color: #2a3f5a; color: #c7d5e0; border: 1px solid #171a21; }
-button { background-image: none; background-color: #2a475e; color: #c7d5e0; border: none; border-radius: 2px; box-shadow: none; text-shadow: none; padding: 6px 14px; }
-button:hover { background-color: #1a9fff; }
-button.nav { background-color: transparent; font-size: 17px; font-weight: bold; border-bottom: 3px solid transparent; }
-button.nav:hover, button.nav:focus { border-bottom-color: #1a9fff; }
-button.play { background-color: #5c7e10; padding: 14px 56px; }
-button.play:hover { background-color: #729b18; }
-button.play label { color: #ffffff; font-size: 20px; font-weight: bold; }
-.title { font-size: 24px; font-weight: bold; }
-.nick, .online { color: #1a9fff; }
-.dim { color: #8f98a0; }
-.row { background-color: #16202d; padding: 10px 14px; }
+/* Общий стиль YangerOS: одинаков во всех приложениях */
+@define-color bg #0d0f14;
+@define-color card #161922;
+@define-color line #242938;
+@define-color accent #ef4444;
+@define-color accent_hover #dc2626;
+@define-color text #e8eaed;
+@define-color muted #9aa0a6;
+
+window, dialog, messagedialog { background-color: @bg; color: @text; }
+stack, viewport, scrolledwindow, list, flowbox, box { border-color: @line; }
+viewport, list, flowbox { background-color: transparent; }
+scrolledwindow, viewport, frame, frame > border { border: none; box-shadow: none; }
+overshoot, undershoot { background: none; box-shadow: none; }
+label { color: @text; }
+.dim, .status, .status label { color: @muted; }
+.title { font-size: 22px; font-weight: bold; }
+.row { background-color: @card; border: 1px solid @line; border-radius: 10px; padding: 12px 14px; }
+
+button { background-image: none; background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; padding: 6px 14px; transition: all 180ms ease; }
+button:hover { background-color: @line; }
+button:focus { border-color: @accent; }
+button:checked { background-color: @accent; border-color: @accent; }
+button:checked:hover { background-color: @accent_hover; }
+button:disabled, button:disabled label { color: @muted; }
+
+entry { background-image: none; background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; box-shadow: none; padding: 5px 10px; caret-color: @text; transition: border-color 180ms ease; }
+entry:focus { border-color: @accent; box-shadow: none; }
+selection { background-color: @accent; color: @text; }
+
+menu, popover, tooltip { background-color: @card; color: @text; border: 1px solid @line; border-radius: 8px; padding: 4px; }
+menuitem { border-radius: 6px; padding: 6px 12px; }
+menuitem:hover { background-color: @accent; }
+
+scrollbar, scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider { background-color: #343a4c; border: 2px solid transparent; border-radius: 8px; min-width: 6px; min-height: 6px; }
+scrollbar slider:hover { background-color: @muted; }
+separator { background-color: @line; }
+
+.topbar { background-color: @card; border-bottom: 1px solid @line; padding: 8px 12px; }
+.sidebar { background-color: @card; border-right: 1px solid @line; padding: 10px; }
+.sidebar row { border-radius: 8px; padding: 7px 10px; margin-bottom: 2px; transition: all 180ms ease; }
+.sidebar row:hover { background-color: @line; }
+.sidebar row:selected { background-color: alpha(@accent, 0.22); }
+button.nav { background-color: transparent; border-color: transparent; font-size: 15px; font-weight: bold; }
+button.nav:hover { background-color: @line; }
+button.nav:focus { border-color: @accent; }
+button.play { background-color: @accent; border-color: @accent; border-radius: 10px; padding: 13px 52px; }
+button.play:hover { background-color: @accent_hover; }
+button.play label { font-size: 19px; font-weight: bold; }
+.nick, .online { color: @accent; }
+.section { font-size: 16px; font-weight: bold; }
+.stats, .card { background-color: @card; border: 1px solid @line; border-radius: 12px; padding: 12px; transition: all 180ms ease; }
+flowboxchild { padding: 0; border-radius: 12px; }
+flowboxchild:hover .card { border-color: @accent; background-color: @line; }

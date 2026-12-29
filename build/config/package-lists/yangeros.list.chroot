@@ -29,6 +29,15 @@ curl
 wget
 unzip
 7zip
+zstd
+p7zip-full
+xarchiver
+cups-client
+system-config-printer
+usbutils
+xinput
+x11-xkb-utils
+xcvt
 
 # Xorg (lightweight core + common GPU/VM drivers; modesetting is built into core)
 xserver-xorg-core

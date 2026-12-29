@@ -114,7 +114,6 @@ fn normalize_url(raw: &str) -> String {
         let q = t.replace(' ', "+");
         match load_search_engine().as_str() {
             "google" => format!("https://www.google.com/search?q={}", q),
-            "yandex" => format!("https://yandex.ru/search/?text={}", q),
             "startpage" => format!("https://www.startpage.com/do/search?q={}", q),
             _ => format!("https://duckduckgo.com/?q={}", q),
         }
@@ -226,7 +225,7 @@ fn main() {
     let entry = Entry::new();
     entry.set_placeholder_text(Some("Поиск в Google или введите URL..."));
     let btn_hist = Button::with_label("🕒");
-    let btn_set = Button::with_label("⚙");
+    let btn_set = Button::with_label("≡");
     let btn_new = Button::with_label("+");
 
     toolbar.pack_start(&btn_back, false, false, 0);
@@ -332,15 +331,32 @@ fn main() {
         lbl.set_xalign(0.0);
         svbox.pack_start(&lbl, false, false, 0);
         for (title, key) in [
-            ("DuckDuckGo (приватный)", "duckduckgo"),
+            ("DuckDuckGo (по умолчанию)", "duckduckgo"),
             ("Google", "google"),
             ("Startpage (Tor-поиск)", "startpage"),
-            ("Яндекс", "yandex"),
         ] {
             let b = Button::with_label(title);
             let sw2 = swin.clone();
             b.connect_clicked(move |_| {
                 save_search_engine(key);
+                sw2.close();
+            });
+            svbox.pack_start(&b, false, false, 0);
+        }
+        let lbl_ui = Label::new(Some("Оформление (фон и углы):"));
+        lbl_ui.set_xalign(0.0);
+        svbox.pack_start(&lbl_ui, false, false, 0);
+        for (title, css_val) in [
+            ("Тёмный обсидиан (20px)", "#0d0f14|20px|15px"),
+            ("Красный неон (14px)", "#1a0d10|14px|16px"),
+            ("Синий космос (24px)", "#0d1322|24px|15px"),
+        ] {
+            let b = Button::with_label(title);
+            let sw2 = swin.clone();
+            b.connect_clicked(move |_| {
+                let mut p = config_path();
+                p.set_file_name("theme.txt");
+                let _ = fs::write(p, css_val);
                 sw2.close();
             });
             svbox.pack_start(&b, false, false, 0);
