@@ -92,6 +92,7 @@ fn find_root() -> Option<PathBuf> {
         candidates.push(PathBuf::from(r"C:\Program Files (x86)\Steam"));
     } else if let Some(home) = env::var_os("HOME").map(PathBuf::from) {
         candidates.push(home.join(".steam/steam"));
+        candidates.push(home.join(".steam/debian-installation"));
         candidates.push(home.join(".local/share/Steam"));
     }
     candidates.into_iter().find(|p| p.join("steamapps").is_dir())
@@ -141,20 +142,21 @@ pub fn load() -> Data {
     let account = data.steam_id.saturating_sub(ID_BASE);
     let local = root.join(format!("userdata/{account}/config/localconfig.vdf"));
     if let Some(v) = Vdf::load(&local) {
-        let Some(store) = v.get("UserLocalConfigStore") else { return data };
-        for (id, app) in store.path(&["Software", "Valve", "Steam", "apps"]).map(Vdf::entries).unwrap_or_default() {
-            if let Ok(id) = id.parse() {
-                played.insert(id, app.num("Playtime"));
+        if let Some(store) = v.get("UserLocalConfigStore") {
+            for (id, app) in store.path(&["Software", "Valve", "Steam", "apps"]).map(Vdf::entries).unwrap_or_default() {
+                if let Ok(id) = id.parse() {
+                    played.insert(id, app.num("Playtime"));
+                }
             }
-        }
-        for (id, f) in store.get("friends").map(Vdf::entries).unwrap_or_default() {
-            let (Ok(id), Some(name)) = (id.parse::<u64>(), f.text("name")) else { continue };
-            // Пропускаем себя и группы (их id вне 32 бит).
-            if id != account && id <= u32::MAX as u64 {
-                data.friends.push(Friend { id: ID_BASE + id, name: name.into() });
+            for (id, f) in store.get("friends").map(Vdf::entries).unwrap_or_default() {
+                let (Ok(id), Some(name)) = (id.parse::<u64>(), f.text("name")) else { continue };
+                // В localconfig.vdf ключи друзей уже являются SteamID64.
+                if id != data.steam_id && id >= ID_BASE {
+                    data.friends.push(Friend { id, name: name.into() });
+                }
             }
+            data.friends.sort_by_key(|f| f.name.to_lowercase());
         }
-        data.friends.sort_by_key(|f| f.name.to_lowercase());
     }
 
     let mut libs = vec![root.clone()];

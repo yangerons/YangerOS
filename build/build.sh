@@ -136,7 +136,7 @@ fi
 # Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
 chroot "$WORKDIR/chroot" dpkg --add-architecture i386 || true
 MISSING=""
-for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd zram-tools pkexec p7zip-full xarchiver; do
+for p in lightdm lightdm-gtk-greeter gir1.2-lightdm-1 adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd zram-tools pkexec lxpolkit p7zip-full xarchiver pulseaudio-utils; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
@@ -165,7 +165,8 @@ cp -f "$WORKDIR/config/includes.chroot/etc/lightdm/lightdm.conf" "$WORKDIR/chroo
 cp -f "$WORKDIR/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" "$WORKDIR/chroot/etc/lightdm/lightdm-gtk-greeter.conf"
 cp -f "$WORKDIR/config/includes.chroot/etc/default/zramswap" "$WORKDIR/chroot/etc/default/zramswap"
 install -D -m 755 "$WORKDIR/config/includes.chroot/usr/local/bin/yanger-create-account" "$WORKDIR/chroot/usr/local/bin/yanger-create-account"
-install -D -m 644 "$WORKDIR/config/includes.chroot/usr/share/xsessions/yanger-create-account.desktop" "$WORKDIR/chroot/usr/share/xsessions/yanger-create-account.desktop"
+install -D -m 755 "$WORKDIR/config/includes.chroot/usr/local/bin/yanger-greeter.py" "$WORKDIR/chroot/usr/local/bin/yanger-greeter.py"
+install -D -m 644 "$WORKDIR/config/includes.chroot/usr/share/xgreeters/yanger-greeter.desktop" "$WORKDIR/chroot/usr/share/xgreeters/yanger-greeter.desktop"
 chmod -R a+rX "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark"
 if [ -d "$WORKDIR/config/includes.chroot/usr/share/themes/yangeros-greeter" ]; then
     mkdir -p "$WORKDIR/chroot/usr/share/themes/yangeros-greeter"

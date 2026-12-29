@@ -57,7 +57,9 @@ fn friends(p: &gtk::Box, data: &Data) {
         }
         Ok(Ok(all)) => {
             note.set_text(&format!("В сети: {} из {}", all.iter().filter(|f| f.2).count(), all.len()));
-            list.foreach(|w| list.remove(w));
+            for child in list.children() {
+                list.remove(&child);
+            }
             for (name, status, online) in &all {
                 list.add(&row(name, status, if *online { "online" } else { "dim" }));
             }

@@ -76,6 +76,8 @@ def main():
             message(dialog, "Аккаунт", "Используйте латинские буквы, цифры, _ или -, начиная с буквы или _.", True)
         elif name in existing:
             message(dialog, "Аккаунт", "Такой пользователь уже существует.", True)
+        elif not blank.get_active() and not password.get_text():
+            message(dialog, "Аккаунт", "Введите пароль или включите вход без пароля.", True)
         else:
             ok, detail = create_user(name, secret)
             message(dialog, "Аккаунт создан" if ok else "Ошибка", detail, not ok)

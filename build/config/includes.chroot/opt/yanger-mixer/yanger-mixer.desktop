@@ -1,6 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Микшер громкости
-Exec=yangermixer
+Exec=/usr/local/bin/yanger-mixer
 Icon=audio-volume-high
 Categories=AudioVideo;Settings;
+NoDisplay=true

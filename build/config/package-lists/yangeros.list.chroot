@@ -13,6 +13,7 @@ dbus
 dbus-x11
 polkitd
 pkexec
+lxpolkit
 udev
 ca-certificates
 iproute2
@@ -84,5 +85,6 @@ fonts-dejavu-extra
 fonts-liberation2
 
 alsa-utils
+pulseaudio-utils
 libasound2-plugins
 libpulse0

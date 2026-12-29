@@ -44,7 +44,9 @@ fn encode_query(value: &str) -> String {
 fn normalize_url(raw: &str) -> String {
     let text = raw.trim();
     if text.is_empty() { return String::new(); }
-    if text.starts_with("http://") || text.starts_with("https://") { return text.into(); }
+    if text.starts_with("http://") || text.starts_with("https://") ||
+       text.starts_with("file://") || text.starts_with("about:") ||
+       text.starts_with("mailto:") { return text.into(); }
     if text.contains('.') && !text.contains(char::is_whitespace) { return format!("https://{text}"); }
     let query = encode_query(text);
     match search_engine().as_str() {
@@ -99,6 +101,9 @@ fn create_tab(notebook: &Notebook, address: &Entry, url: Option<&str>) -> WebVie
         if event == LoadEvent::Committed {
             view.set_opacity(1.0);
             if let Some(uri) = view.uri() { address_bar.set_text(uri.as_str()); append_history(uri.as_str()); }
+        } else if matches!(event, LoadEvent::Finished | LoadEvent::Failed) {
+            // Reveal failed pages too; an error must not leave an invisible tab.
+            view.set_opacity(1.0);
         }
     });
 
@@ -212,9 +217,22 @@ fn main() {
     let nb = notebook.clone(); back.connect_clicked(move |_| if let Some(view) = current_webview(&nb) { view.go_back(); });
     let nb = notebook.clone(); forward.connect_clicked(move |_| if let Some(view) = current_webview(&nb) { view.go_forward(); });
     let nb = notebook.clone(); reload.connect_clicked(move |_| if let Some(view) = current_webview(&nb) { view.reload(); });
-    let nb = notebook.clone(); home.connect_clicked(move |_| if let Some(view) = current_webview(&nb) { view.load_html(&home_html(), None); });
+    let nb = notebook.clone(); let address_clone = address.clone();
+    home.connect_clicked(move |_| {
+        if let Some(view) = current_webview(&nb) {
+            view.load_html(&home_html(), None);
+            address_clone.set_text("");
+        }
+    });
     let nb = notebook.clone(); let address_clone = address.clone(); new_tab.connect_clicked(move |_| { create_tab(&nb, &address_clone, None); });
     let nb = notebook.clone(); address.connect_activate(move |entry| { let url = normalize_url(entry.text().as_str()); if !url.is_empty() { if let Some(view) = current_webview(&nb) { view.load_uri(&url); } } });
+    let address_clone = address.clone();
+    notebook.connect_switch_page(move |notebook, _, _| {
+        if let Some(view) = current_webview(notebook) {
+            let uri = view.uri().map(|value| value.to_string()).unwrap_or_default();
+            address_clone.set_text(&uri);
+        }
+    });
     let nb = notebook.clone(); let parent = window.clone(); history.connect_clicked(move |_| show_history(&parent, &nb));
     let parent = window.clone(); settings.connect_clicked(move |_| show_settings(&parent));
     window.connect_delete_event(|_, _| { gtk::main_quit(); gtk::glib::Propagation::Stop });

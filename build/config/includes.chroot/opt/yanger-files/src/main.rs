@@ -190,7 +190,7 @@ impl App {
     fn new_folder(&self) {
         if let Some(name) = self.ask_name("Новая папка", "") {
             let dir = self.state.borrow().dir.clone();
-            self.check(fs_ops::child_path(&dir, &name).and_then(fs::create_dir));
+            self.check(fs_ops::child_path(&dir, &name).and_then(|path| fs::create_dir(path)));
         }
     }
 

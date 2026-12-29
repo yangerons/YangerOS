@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import pwd
 import re
+import shutil
 import shlex
 import subprocess
 from pathlib import Path
@@ -223,7 +224,7 @@ class YangerSettings(Gtk.Window):
     def build_applications_page(self):
         page = self.page("Приложения", "Реальные графические программы из установленных .desktop-файлов.")
         self.setting(page, "Установленные программы", "Только приложения, которые появляются в меню YangerOS", "Открыть список", self.show_applications)
-        self.setting(page, "Центр приложений", "Запуск установщика AppImage и системного менеджера пакетов", "Открыть", lambda: run_bg("if command -v gdebi >/dev/null; then gdebi; else nm-connection-editor; fi"))
+        self.setting(page, "Центр приложений", "Запуск установщика системных пакетов", "Открыть", self.open_app_center)
         return page
 
     @staticmethod
@@ -232,12 +233,18 @@ class YangerSettings(Gtk.Window):
 
     def open_task_manager(self):
         try:
-            subprocess.Popen(["python3", str(TASKMGR)], start_new_session=True)
+            subprocess.Popen([str(TASKMGR)], start_new_session=True)
         except OSError as error:
             self.show_message("Диспетчер задач", str(error), error=True)
 
     def restart_dunst(self):
         run_bg("pkill -x dunst 2>/dev/null || true; dunst >/dev/null 2>&1 &")
+
+    def open_app_center(self):
+        if shutil.which("gdebi"):
+            run_bg("gdebi")
+        else:
+            self.show_message("Центр приложений", "Установщик gdebi не установлен в этой сборке.", error=True)
 
     @staticmethod
     def has_printers():
@@ -552,24 +559,35 @@ class YangerSettings(Gtk.Window):
                 continue
         return None
 
-    def refresh_wallpaper(self):
-        wallpaper = self.current_wallpaper()
-        if wallpaper:
-            # --set-wallpaper talks to the existing desktop process and never
-            # kills or restarts pcmanfm --desktop.
-            run_bg("sleep 0.2; pcmanfm --set-wallpaper=" + shlex.quote(wallpaper))
+    def refresh_wallpaper(self, wallpaper=None):
+        wallpaper = wallpaper or self.current_wallpaper()
+        if not wallpaper:
+            return
+        # Keep the desktop owner alive. Picom and Tint2 must never replace it
+        # with a solid X root background while they are being restarted.
+        command = (
+            "if ! pgrep -x pcmanfm >/dev/null 2>&1; then "
+            "pcmanfm --desktop --profile=default >/dev/null 2>&1 & "
+            "fi; sleep 0.3; pcmanfm --set-wallpaper=" + shlex.quote(wallpaper)
+        )
+        run_bg(command)
 
     def apply_effects(self):
         try:
             PICOM_CONFIG.parent.mkdir(parents=True, exist_ok=True)
-            text = PICOM_CONFIG.read_text(encoding="utf-8")
-            animations = ("animations = (\n  { triggers = [\"open\",\"show\"]; preset = \"appear\"; scale = 0.85; duration = 0.22; },\n"
-                          "  { triggers = [\"close\",\"hide\"]; preset = \"disappear\"; scale = 0.85; duration = 0.18; }\n);\n") if self.animations_enabled.get_active() else "animations = ();\n"
-            text = re.sub(r"(?ms)^animations\s*=\s*\(.*?^\);\s*", animations, text, count=1)
+            text = PICOM_CONFIG.read_text(encoding="utf-8") if PICOM_CONFIG.exists() else ""
+            fading = "true" if self.animations_enabled.get_active() else "false"
+            text = re.sub(r"(?m)^(\s*)fading\s*=\s*(true|false);", rf"\1fading = {fading};", text, count=1)
+            if not re.search(r"(?m)^\s*fading\s*=", text):
+                text += f"\nfading = {fading};\n"
             shadow = "true" if self.shadows_enabled.get_active() else "false"
             text = re.sub(r"(?m)^(\s*)shadow\s*=\s*(true|false);", rf"\1shadow = {shadow};", text, count=1)
+            if not re.search(r"(?m)^\s*shadow\s*=", text):
+                text += f"shadow = {shadow};\n"
             opacity = self.shadow_opacity.get_value() / 100
             text = re.sub(r"(?m)^(\s*)shadow-opacity\s*=\s*[0-9.]+;", rf"\1shadow-opacity = {opacity:.2f};", text, count=1)
+            if not re.search(r"(?m)^\s*shadow-opacity\s*=", text):
+                text += f"shadow-opacity = {opacity:.2f};\n"
             PICOM_CONFIG.write_text(text, encoding="utf-8", newline="\n")
             run_bg("pkill -x picom 2>/dev/null || true")
             self.refresh_wallpaper()
@@ -588,12 +606,12 @@ class YangerSettings(Gtk.Window):
             text = re.sub(r"(?m)^autohide\s*=.*$", f"autohide = {autohide}", text)
             TINT2_CONFIG.write_text(text, encoding="utf-8", newline="\n")
             run_bg("pkill -x tint2 2>/dev/null || true; sleep 0.2; tint2 >/dev/null 2>&1 &")
+            self.refresh_wallpaper()
             self.show_message("Tint2", "Параметры панели применены.")
         except OSError as error:
             self.show_message("Tint2", str(error), error=True)
 
     def choose_wallpaper(self):
-        run_bg("lxappearance")
         chooser = Gtk.FileChooserDialog(title="Выберите обои", parent=self, action=Gtk.FileChooserAction.OPEN,
                                         buttons=(Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL, Gtk.STOCK_OPEN, Gtk.ResponseType.OK))
         image_filter = Gtk.FileFilter()
@@ -603,7 +621,7 @@ class YangerSettings(Gtk.Window):
         chooser.add_filter(image_filter)
         if chooser.run() == Gtk.ResponseType.OK:
             filename = chooser.get_filename()
-            run_bg("pcmanfm --set-wallpaper=" + shlex.quote(filename))
+            self.refresh_wallpaper(filename)
         chooser.destroy()
 
     def game_mode(self):
@@ -651,6 +669,8 @@ class YangerSettings(Gtk.Window):
                 self.show_message("Аккаунт", "Ник должен содержать латинские буквы, цифры, _ или - и начинаться с буквы.", error=True)
             elif name in {entry.pw_name for entry in pwd.getpwall()}:
                 self.show_message("Аккаунт", "Такой аккаунт уже существует.", error=True)
+            elif not no_password.get_active() and not secret:
+                self.show_message("Аккаунт", "Введите пароль или включите вход без пароля.", error=True)
             else:
                 self.create_account(name, secret if secret and not no_password.get_active() else None)
         dialog.destroy()

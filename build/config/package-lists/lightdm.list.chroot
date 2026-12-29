@@ -1,5 +1,6 @@
 lightdm
 lightdm-gtk-greeter
+gir1.2-lightdm-1
 adwaita-icon-theme
 gnome-themes-extra
 fonts-noto-core
