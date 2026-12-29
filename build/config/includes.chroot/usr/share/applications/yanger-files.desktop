@@ -1,9 +1,11 @@
 [Desktop Entry]
+Type=Application
 Name=Yanger Files
-Comment=Файловый менеджер на Rust
+Name[ru]=Yanger Files
+Comment=Lightweight file manager for YangerOS
+Comment[ru]=Лёгкий файловый менеджер YangerOS
 Exec=/usr/local/bin/yanger-files
 Icon=/usr/share/pixmaps/yanger-files.jpg
 Terminal=false
-Type=Application
-Categories=System;FileManager;
-StartupNotify=false
+Categories=Utility;FileManager;
+StartupNotify=true

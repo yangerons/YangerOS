@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Yanger Task Manager
+Name[ru]=Диспетчер задач YangerOS
+Comment=Monitor processes and system resources
+Comment[ru]=Мониторинг процессов и ресурсов системы
+Exec=python3 /usr/local/bin/yanger-taskmgr.py
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+StartupNotify=true

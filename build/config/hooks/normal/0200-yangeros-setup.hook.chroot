@@ -76,13 +76,7 @@ if command -v lxterminal >/dev/null 2>&1; then
     update-alternatives --set x-terminal-emulator /usr/bin/lxterminal || true
 fi
 
-echo "[YangerOS Hook] Configuring automatic login on tty1 for live user (yanger)..."
-mkdir -p /etc/systemd/system/getty@tty1.service.d
-cat > /etc/systemd/system/getty@tty1.service.d/zz-autologin.conf << 'EOF'
-[Service]
-ExecStart=
-ExecStart=-/sbin/agetty --autologin yanger --noclear %I $TERM
-EOF
+echo "[YangerOS Hook] Leaving tty1 login under LightDM control..."
 
 # Enable essential services cleanly (and keep idle RAM minimal)
 systemctl enable NetworkManager.service || true

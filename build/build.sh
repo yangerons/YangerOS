@@ -163,7 +163,9 @@ TM="$WORKDIR/config/includes.chroot/usr/local/bin/yanger-taskmgr.py"
 if [ -f "$TM" ]; then
     install -D -m 755 "$TM" "$WORKDIR/chroot/usr/local/bin/yanger-taskmgr.py"
     mkdir -p "$WORKDIR/chroot/usr/share/applications"
-    printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Диспетчер задач' 'Exec=/usr/local/bin/yanger-taskmgr.py' 'Icon=utilities-system-monitor' 'Categories=System;' > "$WORKDIR/chroot/usr/share/applications/yanger-taskmgr.desktop"
+    install -D -m 644 \
+        "$WORKDIR/config/includes.chroot/usr/share/applications/yanger-taskmgr.desktop" \
+        "$WORKDIR/chroot/usr/share/applications/yanger-taskmgr.desktop"
 fi
 chmod +x "$WORKDIR/chroot/etc/skel/.config/openbox/autostart" 2>/dev/null || true
 

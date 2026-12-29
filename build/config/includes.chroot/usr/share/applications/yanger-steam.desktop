@@ -1,9 +1,11 @@
 [Desktop Entry]
-Name=Yanger Steam
-Comment=Лёгкий клиент Steam на Rust
-Exec=/usr/local/bin/yanger-steam
-Icon=steam
-Terminal=false
 Type=Application
+Name=Yanger Steam
+Name[ru]=Yanger Steam
+Comment=Lightweight Steam client for YangerOS
+Comment[ru]=Лёгкий клиент Steam для YangerOS
+Exec=/usr/local/bin/yanger-steam
+Icon=applications-games
+Terminal=false
 Categories=Game;
-StartupNotify=false
+StartupNotify=true

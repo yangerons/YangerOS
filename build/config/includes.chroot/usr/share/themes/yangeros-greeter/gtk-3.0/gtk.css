@@ -1,14 +1,32 @@
-﻿#clock_label {
+#clock_label {
     font-size: 72px;
     font-weight: 300;
     color: #ffffff;
 }
 #login_window {
     background-color: rgba(20, 20, 20, 0.6);
-    border-radius: 8px;
+    border-radius: 18px;
     border: none;
-    padding: 24px;
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.45);
+    padding: 28px;
     color: #ffffff;
 }
 #panel_window { background: transparent; }
-#user_image { border-radius: 50%; }
+#user_image {
+    background-color: transparent;
+    border: none;
+    border-radius: 50%;
+    box-shadow: 0 4px 22px rgba(0, 0, 0, 0.55);
+    padding: 0;
+}
+entry {
+    background-color: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 10px;
+    color: #ffffff;
+    padding: 8px 12px;
+}
+button {
+    border-radius: 10px;
+    padding: 7px 14px;
+}
