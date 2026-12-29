@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Создать аккаунт YangerOS
+Comment=Создать пользователя и вернуться к экрану входа
+Exec=/usr/local/bin/yanger-create-account
+Type=Application
+DesktopNames=YangerOS

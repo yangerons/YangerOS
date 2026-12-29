@@ -136,7 +136,7 @@ fi
 # Step 2: Install only missing packages (LightDM + GTK/psutil/xdg deps for taskmgr)
 chroot "$WORKDIR/chroot" dpkg --add-architecture i386 || true
 MISSING=""
-for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd p7zip-full xarchiver; do
+for p in lightdm lightdm-gtk-greeter adwaita-icon-theme gnome-themes-extra fonts-noto-core gdebi scrot xcape firmware-amd-graphics xserver-xorg-video-ati python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-psutil python3-xdg network-manager network-manager-gnome steam-installer cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt zstd zram-tools pkexec p7zip-full xarchiver; do
     if ! chroot "$WORKDIR/chroot" dpkg -s "$p" >/dev/null 2>&1; then
         MISSING="$MISSING $p"
     fi
@@ -158,11 +158,15 @@ fi
 [ "$TEMP_SRC" = "1" ] && rm -f "$WORKDIR/chroot/etc/apt/sources.list" || true
 
 # Step 3: Copy updated configs into chroot and apply for user yanger
-mkdir -p "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark" "$WORKDIR/chroot/etc/lightdm"
+mkdir -p "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark" "$WORKDIR/chroot/etc/lightdm" "$WORKDIR/chroot/etc/default"
 cp -a "$WORKDIR/config/includes.chroot/etc/skel/.config/." "$WORKDIR/chroot/etc/skel/.config/"
 cp -a "$WORKDIR/config/includes.chroot/usr/share/themes/YangerDark/." "$WORKDIR/chroot/usr/share/themes/YangerDark/"
 cp -f "$WORKDIR/config/includes.chroot/etc/lightdm/lightdm.conf" "$WORKDIR/chroot/etc/lightdm/lightdm.conf"
 cp -f "$WORKDIR/config/includes.chroot/etc/lightdm/lightdm-gtk-greeter.conf" "$WORKDIR/chroot/etc/lightdm/lightdm-gtk-greeter.conf"
+cp -f "$WORKDIR/config/includes.chroot/etc/default/zramswap" "$WORKDIR/chroot/etc/default/zramswap"
+install -D -m 755 \
+    "$WORKDIR/config/includes.chroot/usr/local/bin/yanger-create-account" \
+    "$WORKDIR/chroot/usr/local/bin/yanger-create-account"
 chmod -R a+rX "$WORKDIR/chroot/etc/skel/.config" "$WORKDIR/chroot/usr/share/themes/YangerDark"
 if [ -d "$WORKDIR/config/includes.chroot/usr/share/themes/yangeros-greeter" ]; then
     mkdir -p "$WORKDIR/chroot/usr/share/themes/yangeros-greeter"
@@ -218,6 +222,7 @@ EOF
 fi
 chroot "$WORKDIR/chroot" /bin/bash -eo pipefail -c '
 systemctl enable lightdm.service
+systemctl enable zramswap.service
 systemctl enable NetworkManager.service
 systemctl set-default graphical.target
 ' >>"$LOG" 2>&1
