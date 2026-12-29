@@ -1,19 +1,31 @@
 mod fs_ops;
 
 use gtk::{gdk, gio, glib, prelude::*};
-use std::{cell::RefCell, fs, io, path::{Path, PathBuf}, process::Command, rc::Rc, sync::mpsc, thread, time::Duration};
+use std::{cell::RefCell, fs, io, path::{Path, PathBuf}, process::Command, rc::Rc, sync::mpsc, thread, time::{Duration, UNIX_EPOCH}};
+
+#[derive(Clone)]
+struct Row {
+    path: PathBuf,
+    is_dir: bool,
+    size: u64,
+    modified: i64,
+}
 
 #[derive(Default)]
 struct State {
     dir: PathBuf,
     history: Vec<PathBuf>,
     entries: Vec<(PathBuf, bool)>,
+    forward: Vec<PathBuf>,
+    all: Vec<Row>,
     clipboard: Option<PathBuf>,
 }
 
 struct App {
     window: gtk::Window,
     path: gtk::Entry,
+    search: gtk::SearchEntry,
+    status: gtk::Label,
     view: gtk::TreeView,
     model: gtk::ListStore,
     state: RefCell<State>,
@@ -43,39 +55,78 @@ impl App {
                 return false;
             }
         };
-        let mut rows: Vec<(PathBuf, bool, u64)> = read.flatten().map(|e| {
+        let mut rows: Vec<Row> = read.flatten().map(|e| {
             let path = e.path();
             let meta = fs::metadata(&path).ok();
-            let is_dir = meta.as_ref().is_some_and(|m| m.is_dir());
-            (path, is_dir, meta.map_or(0, |m| m.len()))
+            let modified = meta.as_ref().and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64);
+            Row { is_dir: meta.as_ref().is_some_and(|m| m.is_dir()), size: meta.map_or(0, |m| m.len()), modified, path }
         }).collect();
-        rows.sort_by_cached_key(|r| (!r.1, r.0.to_string_lossy().to_lowercase()));
-
-        self.model.clear();
-        for (path, is_dir, size) in &rows {
-            let icon = if *is_dir { "folder" } else { "text-x-generic" };
-            let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            let size = if *is_dir { String::new() } else { fs_ops::size_text(*size) };
-            self.model.insert_with_values(None, &[(0, &icon), (1, &name), (2, &size)]);
+        rows.sort_by_cached_key(|r| (!r.is_dir, r.path.to_string_lossy().to_lowercase()));
+        let changed = self.state.borrow().dir != dir;
+        {
+            let mut s = self.state.borrow_mut();
+            s.dir = dir.to_path_buf();
+            s.all = rows;
         }
-        let mut s = self.state.borrow_mut();
-        s.dir = dir.to_path_buf();
-        s.entries = rows.into_iter().map(|r| (r.0, r.1)).collect();
         self.path.set_text(&dir.to_string_lossy());
+        if changed {
+            self.search.set_text("");
+        }
+        self.fill();
         true
+    }
+
+    /// Заполняет список с учётом поиска по текущей папке.
+    fn fill(&self) {
+        let query = self.search.text().to_lowercase();
+        let name = |p: &Path| p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let rows: Vec<Row> = self.state.borrow().all.iter()
+            .filter(|r| name(&r.path).to_lowercase().contains(&query)).cloned().collect();
+        self.model.clear();
+        self.state.borrow_mut().entries = rows.iter().map(|r| (r.path.clone(), r.is_dir)).collect();
+        for r in &rows {
+            let (icon, kind) = file_type(&r.path, r.is_dir);
+            let date = glib::DateTime::from_unix_local(r.modified)
+                .and_then(|d| d.format("%d.%m.%Y %H:%M")).map(|d| d.to_string()).unwrap_or_default();
+            let size = if r.is_dir { String::new() } else { fs_ops::size_text(r.size) };
+            self.model.insert_with_values(None,
+                &[(0, &icon), (1, &name(&r.path)), (2, &date), (3, &kind), (4, &size)]);
+        }
+        self.update_status();
+    }
+
+    fn update_status(&self) {
+        let selected = self.view.selection().count_selected_rows();
+        let mut text = format!("Элементов: {}", self.model.iter_n_children(None));
+        if selected > 0 {
+            text.push_str(&format!("    Выбрано: {selected}"));
+        }
+        self.status.set_text(&text);
     }
 
     fn go(&self, dir: &Path) {
         let old = self.state.borrow().dir.clone();
         if self.show(dir) && old != dir {
-            self.state.borrow_mut().history.push(old);
+            let mut s = self.state.borrow_mut();
+            s.history.push(old);
+            s.forward.clear();
         }
     }
 
-    fn back(&self) {
-        let previous = self.state.borrow_mut().history.pop();
-        if let Some(p) = previous {
-            self.show(&p);
+    fn step(&self, back: bool) {
+        let (target, old) = {
+            let s = self.state.borrow();
+            let stack = if back { &s.history } else { &s.forward };
+            (stack.last().cloned(), s.dir.clone())
+        };
+        let Some(target) = target else { return };
+        if self.show(&target) {
+            let mut s = self.state.borrow_mut();
+            let State { history, forward, .. } = &mut *s;
+            let (from, to) = if back { (history, forward) } else { (forward, history) };
+            from.pop();
+            to.push(old);
         }
     }
 
@@ -175,8 +226,107 @@ impl App {
     }
 }
 
+fn file_type(path: &Path, is_dir: bool) -> (&'static str, String) {
+    if is_dir {
+        return ("folder", "Папка с файлами".into());
+    }
+    let ext = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    let icon = match ext.as_str() {
+        "png" | "jpg" | "jpeg" | "gif" | "bmp" | "webp" | "svg" => "image-x-generic",
+        "mp3" | "wav" | "flac" | "ogg" => "audio-x-generic",
+        "mp4" | "mkv" | "avi" | "webm" | "mov" => "video-x-generic",
+        "zip" | "7z" | "rar" | "gz" | "xz" | "tar" => "package-x-generic",
+        "exe" | "msi" | "sh" | "appimage" => "application-x-executable",
+        _ => "text-x-generic",
+    };
+    let kind = if ext.is_empty() { "Файл".into() } else { format!("Файл {}", ext.to_uppercase()) };
+    (icon, kind)
+}
+
+fn column(view: &gtk::TreeView, title: &str, index: i32, width: i32) {
+    let c = gtk::TreeViewColumn::new();
+    c.set_title(title);
+    c.set_resizable(true);
+    c.set_min_width(width);
+    let text = gtk::CellRendererText::new();
+    c.pack_start(&text, true);
+    c.add_attribute(&text, "text", index);
+    view.append_column(&c);
+}
+
+#[derive(Clone)]
+enum Place {
+    Header,
+    Fixed(PathBuf),
+    Quick(Option<PathBuf>, [&'static str; 2]),
+}
+
+fn sidebar(app: &Rc<App>, home: &Path) -> gtk::TreeView {
+    let store = gtk::TreeStore::new(&[glib::Type::STRING, glib::Type::STRING, glib::Type::U32]);
+    let mut places = Vec::new();
+    let mut add = |parent: Option<&gtk::TreeIter>, icon: &str, title: &str, place: Place| {
+        let id = places.len() as u32;
+        places.push(place);
+        store.insert_with_values(parent, None, &[(0, &icon), (1, &title), (2, &id)])
+    };
+    let quick = add(None, "starred", "Быстрый доступ", Place::Header);
+    use glib::UserDirectory as Dir;
+    for (icon, title, xdg, names) in [
+        ("user-desktop", "Рабочий стол", Dir::Desktop, ["Desktop", "Рабочий стол"]),
+        ("folder-download", "Загрузки", Dir::Downloads, ["Downloads", "Загрузки"]),
+        ("folder-documents", "Документы", Dir::Documents, ["Documents", "Документы"]),
+        ("folder-pictures", "Изображения", Dir::Pictures, ["Pictures", "Изображения"]),
+        ("folder-music", "Музыка", Dir::Music, ["Music", "Музыка"]),
+        ("folder-videos", "Видео", Dir::Videos, ["Videos", "Видео"]),
+    ] {
+        add(Some(&quick), icon, title, Place::Quick(glib::user_special_dir(xdg), names));
+    }
+    let computer = add(None, "computer", "Этот компьютер", Place::Header);
+    let drives: Vec<PathBuf> = if cfg!(windows) {
+        (b'A'..=b'Z').map(|c| PathBuf::from(format!("{}:\\", c as char))).filter(|p| p.is_dir()).collect()
+    } else {
+        vec!["/".into()]
+    };
+    add(Some(&computer), "user-home", "Домашняя", Place::Fixed(home.to_path_buf()));
+    for d in drives {
+        add(Some(&computer), "drive-harddisk", &d.to_string_lossy(), Place::Fixed(d.clone()));
+    }
+
+    let tree = gtk::TreeView::with_model(&store);
+    tree.set_headers_visible(false);
+    tree.set_activate_on_single_click(true);
+    let c = gtk::TreeViewColumn::new();
+    let icon = gtk::CellRendererPixbuf::new();
+    c.pack_start(&icon, false);
+    c.add_attribute(&icon, "icon-name", 0);
+    let text = gtk::CellRendererText::new();
+    c.pack_start(&text, true);
+    c.add_attribute(&text, "text", 1);
+    tree.append_column(&c);
+    tree.expand_all();
+
+    let (app, home) = (app.clone(), home.to_path_buf());
+    tree.connect_row_activated(move |_, path, _| {
+        let Some(iter) = store.iter(path) else { return };
+        let Ok(id) = store.value(&iter, 2).get::<u32>() else { return };
+        match places.get(id as usize).cloned() {
+            Some(Place::Fixed(dir)) => app.go(&dir),
+            Some(Place::Quick(system, names)) => match quick_dir(&home, system, names) {
+                Ok(dir) => app.go(&dir),
+                Err(e) => app.error(&format!("Не удалось создать папку: {e}")),
+            },
+            _ => {}
+        }
+    });
+    tree
+}
+
 fn button(bar: &gtk::Box, text: &str, app: &Rc<App>, action: fn(&Rc<App>)) {
-    let b = gtk::Button::with_label(text);
+    let b = if text.ends_with("-symbolic") {
+        gtk::Button::from_icon_name(Some(text), gtk::IconSize::Button)
+    } else {
+        gtk::Button::with_label(text)
+    };
     let app = app.clone();
     b.connect_clicked(move |_| action(&app));
     bar.add(&b);
@@ -233,71 +383,71 @@ fn main() {
         gtk::StyleContext::add_provider_for_screen(&screen, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
 
-    let model = gtk::ListStore::new(&[glib::Type::STRING; 3]);
+    let model = gtk::ListStore::new(&[glib::Type::STRING; 5]);
     let view = gtk::TreeView::with_model(&model);
     let name = gtk::TreeViewColumn::new();
     name.set_title("Имя");
     name.set_expand(true);
     let icon = gtk::CellRendererPixbuf::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&name, &icon, false);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&name, &icon, "icon-name", 0);
+    name.pack_start(&icon, false);
+    name.add_attribute(&icon, "icon-name", 0);
     let text = gtk::CellRendererText::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&name, &text, true);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&name, &text, "text", 1);
+    name.pack_start(&text, true);
+    name.add_attribute(&text, "text", 1);
     view.append_column(&name);
-    let size = gtk::TreeViewColumn::new();
-    size.set_title("Размер");
-    let text = gtk::CellRendererText::new();
-    gtk::prelude::TreeViewColumnExt::pack_start(&size, &text, false);
-    gtk::prelude::TreeViewColumnExt::add_attribute(&size, &text, "text", 2);
-    view.append_column(&size);
+    column(&view, "Дата изменения", 2, 140);
+    column(&view, "Тип", 3, 130);
+    column(&view, "Размер", 4, 90);
 
     let app = Rc::new(App {
         window: gtk::Window::new(gtk::WindowType::Toplevel),
         path: gtk::Entry::new(),
+        search: gtk::SearchEntry::new(),
+        status: gtk::Label::new(None),
         view,
         model,
         state: RefCell::default(),
     });
     app.window.set_title("YangerFiles");
-    app.window.set_default_size(900, 600);
+    app.window.set_default_size(1100, 680);
 
-    let toolbar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    toolbar.style_context().add_class("toolbar");
-    button(&toolbar, "Назад", &app, |a| a.back());
-    button(&toolbar, "Вверх", &app, |a| {
+    let nav = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    nav.style_context().add_class("toolbar");
+    button(&nav, "go-previous-symbolic", &app, |a| a.step(true));
+    button(&nav, "go-next-symbolic", &app, |a| a.step(false));
+    button(&nav, "go-up-symbolic", &app, |a| {
         let parent = a.state.borrow().dir.parent().map(Path::to_path_buf);
         if let Some(p) = parent {
             a.go(&p);
         }
     });
-    button(&toolbar, "Обновить", &app, |a| a.refresh());
-    button(&toolbar, "Создать папку", &app, |a| a.new_folder());
-    toolbar.pack_start(&app.path, true, true, 0);
+    nav.pack_start(&app.path, true, true, 4);
+    button(&nav, "view-refresh-symbolic", &app, |a| a.refresh());
+    app.search.set_placeholder_text(Some("Поиск в папке"));
+    app.search.set_width_chars(24);
+    nav.add(&app.search);
 
-    let side = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    side.style_context().add_class("sidebar");
+    let ribbon = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+    ribbon.style_context().add_class("ribbon");
+    button(&ribbon, "Создать папку", &app, |a| a.new_folder());
+    button(&ribbon, "Копировать", &app, |a| {
+        let path = a.selected();
+        a.state.borrow_mut().clipboard = path;
+    });
+    button(&ribbon, "Вставить", &app, |a| a.paste());
+    button(&ribbon, "Переименовать", &app, |a| a.rename());
+    button(&ribbon, "Удалить", &app, |a| a.delete());
+
     let home = glib::home_dir();
-    // Имена: системная папка XDG (если есть), английское, русское.
-    for (title, xdg, names) in [
-        ("Домашняя", None, None),
-        ("Загрузки", Some(glib::UserDirectory::Downloads), Some(["Downloads", "Загрузки"])),
-        ("Изображения", Some(glib::UserDirectory::Pictures), Some(["Pictures", "Изображения"])),
-        ("Документы", Some(glib::UserDirectory::Documents), Some(["Documents", "Документы"])),
-    ] {
-        let b = gtk::Button::with_label(title);
-        let app = app.clone();
-        let home = home.clone();
-        let system = xdg.and_then(glib::user_special_dir);
-        b.connect_clicked(move |_| {
-            let Some(names) = names else { return app.go(&home) };
-            match quick_dir(&home, system.clone(), names) {
-                Ok(dir) => app.go(&dir),
-                Err(e) => app.error(&format!("Не удалось создать папку: {e}")),
-            }
-        });
-        side.add(&b);
-    }
+    let side = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    side.style_context().add_class("sidebar");
+    side.set_size_request(220, -1);
+    side.add(&sidebar(&app, &home));
+
+    let a = app.clone();
+    app.search.connect_search_changed(move |_| a.fill());
+    let a = app.clone();
+    app.view.selection().connect_changed(move |_| a.update_status());
 
     let a = app.clone();
     app.path.connect_activate(move |e| a.go(Path::new(e.text().as_str())));
@@ -323,12 +473,16 @@ fn main() {
 
     let scroll = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
     scroll.add(&app.view);
-    let right = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    right.add(&toolbar);
-    right.pack_start(&scroll, true, true, 0);
-    let root = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    root.add(&side);
-    root.pack_start(&right, true, true, 0);
+    let middle = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    middle.add(&side);
+    middle.pack_start(&scroll, true, true, 0);
+    app.status.set_xalign(0.0);
+    app.status.style_context().add_class("status");
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    root.add(&ribbon);
+    root.add(&nav);
+    root.pack_start(&middle, true, true, 0);
+    root.add(&app.status);
     app.window.add(&root);
 
     // Во время копирования окно не закрывается, чтобы не оборвать запись.
