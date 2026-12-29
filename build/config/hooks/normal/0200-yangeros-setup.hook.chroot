@@ -37,7 +37,7 @@ cp /etc/issue /etc/issue.net
 
 echo "[YangerOS Hook] Ensuring required YangerOS packages (kernel, live-boot, Xorg, desktop, locales, icons) are installed..."
 MISSING_PKGS=""
-for pkg in linux-image-amd64 live-boot live-config live-config-systemd systemd-sysv sudo locales user-setup keyboard-configuration console-setup dbus dbus-x11 polkitd pkexec zram-tools udev ca-certificates iproute2 iputils-ping network-manager wpasupplicant dhcpcd-base nano less file procps psmisc htop curl wget unzip 7zip zstd p7zip-full xarchiver cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev xserver-xorg-video-vesa xserver-xorg-video-qxl xserver-xorg-video-vmware xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xinit x11-xserver-utils x11-utils xclip xcape libgl1-mesa-dri mesa-utils openbox picom tint2 rofi pcmanfm lxterminal dunst libnotify-bin xdg-utils shared-mime-info desktop-file-utils libfm-modules gnome-themes-extra gtk2-engines-murrine papirus-icon-theme adwaita-icon-theme fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 alsa-utils libasound2-plugins libpulse0; do
+for pkg in linux-image-amd64 live-boot live-config live-config-systemd systemd-sysv sudo locales user-setup keyboard-configuration console-setup dbus dbus-x11 polkitd udev ca-certificates iproute2 iputils-ping network-manager wpasupplicant dhcpcd-base nano less file procps psmisc htop curl wget unzip 7zip zstd p7zip-full xarchiver cups-client system-config-printer usbutils xinput x11-xkb-utils xcvt xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-video-fbdev xserver-xorg-video-vesa xserver-xorg-video-qxl xserver-xorg-video-vmware xserver-xorg-video-amdgpu xserver-xorg-video-ati xserver-xorg-video-intel xserver-xorg-video-nouveau xinit x11-xserver-utils x11-utils xclip xcape libgl1-mesa-dri mesa-utils openbox picom tint2 rofi pcmanfm lxterminal dunst libnotify-bin xdg-utils shared-mime-info desktop-file-utils libfm-modules gnome-themes-extra gtk2-engines-murrine papirus-icon-theme adwaita-icon-theme fonts-dejavu-core fonts-dejavu-extra fonts-liberation2 alsa-utils libasound2-plugins libpulse0; do
     if ! dpkg -s "$pkg" >/dev/null 2>&1; then
         MISSING_PKGS="$MISSING_PKGS $pkg"
     fi
@@ -63,7 +63,7 @@ update-locale LANG=ru_RU.UTF-8 LC_MESSAGES=ru_RU.UTF-8 || true
 
 
 echo "[YangerOS Hook] Setting executable permissions and updating MIME/Desktop caches..."
-chmod +x /usr/local/bin/yanger-run-exe /usr/local/bin/yanger-info /usr/local/bin/yanger-powermenu /usr/local/bin/yanger-create-account || true
+chmod +x /usr/local/bin/yanger-run-exe /usr/local/bin/yanger-info /usr/local/bin/yanger-powermenu || true
 chmod +x /etc/skel/.xinitrc /etc/skel/.config/openbox/autostart || true
 chmod +x /etc/skel/Desktop/*.desktop || true
 chmod 644 /etc/skel/.bash_profile /etc/skel/.gtkrc-2.0 || true
@@ -80,7 +80,6 @@ echo "[YangerOS Hook] Leaving tty1 login under LightDM control..."
 
 # Enable essential services cleanly (and keep idle RAM minimal)
 systemctl enable NetworkManager.service || true
-systemctl enable zramswap.service || true
 systemctl disable ModemManager.service 2>/dev/null || true
 systemctl disable packagekit.service 2>/dev/null || true
 systemctl disable cups.service 2>/dev/null || true

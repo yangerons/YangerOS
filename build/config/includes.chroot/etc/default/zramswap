@@ -1,4 +1,0 @@
-# YangerOS low-memory profile: allocate compressed swap only as needed.
-ALGO=lzo-rle
-PERCENT=50
-PRIORITY=100

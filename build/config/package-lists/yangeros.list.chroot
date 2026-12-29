@@ -12,8 +12,6 @@ console-setup
 dbus
 dbus-x11
 polkitd
-pkexec
-zram-tools
 udev
 ca-certificates
 iproute2

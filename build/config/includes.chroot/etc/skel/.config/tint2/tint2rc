@@ -21,9 +21,9 @@ border_color_hover = #000000 0
 # 3: обычное окно
 rounded = 6
 border_width = 0
-background_color = #161922 0
+background_color = #ffffff 0
 border_color = #000000 0
-background_color_hover = #161922 12
+background_color_hover = #ffffff 9
 border_color_hover = #000000 0
 
 # 4: окно требует внимания
@@ -45,9 +45,9 @@ border_color_hover = #242938 100
 # 6: кнопки, часы, трей (прозрачные, подсвечиваются при наведении)
 rounded = 6
 border_width = 0
-background_color = #161922 0
+background_color = #ffffff 0
 border_color = #000000 0
-background_color_hover = #161922 12
+background_color_hover = #ffffff 10
 border_color_hover = #000000 0
 
 # ---------- Панель ----------
