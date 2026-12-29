@@ -45,6 +45,7 @@ xinit
 x11-xserver-utils
 x11-utils
 xclip
+xcape
 libgl1-mesa-dri
 mesa-utils
 

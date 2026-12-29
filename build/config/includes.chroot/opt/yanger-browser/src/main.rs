@@ -1,6 +1,6 @@
 use gtk::prelude::*;
 use gtk::{Box as GtkBox, Button, Entry, Label, ListBox, Notebook, Orientation, ScrolledWindow, Settings, Window, WindowType};
-use webkit2gtk::{WebView, WebViewExt};
+use webkit2gtk::{CacheModel, LoadEvent, WebContext, WebContextExt, WebView, WebViewExt};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
@@ -80,6 +80,27 @@ fn save_history(url: &str) {
     }
 }
 
+fn config_path() -> PathBuf {
+    let home = std::env::var("HOME").unwrap_or_else(|_| "/tmp".to_string());
+    let mut path = PathBuf::from(home);
+    path.push(".local/share/yanger-browser");
+    fs::create_dir_all(&path).ok();
+    path.push("config.txt");
+    path
+}
+
+fn load_search_engine() -> String {
+    fs::read_to_string(config_path())
+        .ok()
+        .and_then(|s| s.lines().next().map(|l| l.trim().to_string()))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "duckduckgo".to_string())
+}
+
+fn save_search_engine(engine: &str) {
+    let _ = fs::write(config_path(), engine);
+}
+
 fn normalize_url(raw: &str) -> String {
     let t = raw.trim();
     if t.is_empty() {
@@ -90,7 +111,13 @@ fn normalize_url(raw: &str) -> String {
     } else if t.contains('.') && !t.contains(' ') {
         format!("https://{}", t)
     } else {
-        format!("https://www.google.com/search?q={}", t.replace(' ', "+"))
+        let q = t.replace(' ', "+");
+        match load_search_engine().as_str() {
+            "google" => format!("https://www.google.com/search?q={}", q),
+            "yandex" => format!("https://yandex.ru/search/?text={}", q),
+            "startpage" => format!("https://www.startpage.com/do/search?q={}", q),
+            _ => format!("https://duckduckgo.com/?q={}", q),
+        }
     }
 }
 
@@ -118,6 +145,9 @@ fn append_to_history(entry: &str) {
 }
 
 fn create_tab(notebook: &Notebook, url: Option<&str>) -> WebView {
+    if let Some(ctx) = WebContext::default() {
+        ctx.set_cache_model(CacheModel::DocumentViewer);
+    }
     let wv = WebView::new();
     if let Some(u) = url {
         wv.load_uri(&normalize_url(u));
@@ -143,12 +173,14 @@ fn create_tab(notebook: &Notebook, url: Option<&str>) -> WebView {
         }
     });
 
-    // Сохраняем в историю при начале загрузки
+    // Сохраняем в историю только при подтверждении перехода
     let wv_hist = wv.clone();
-    wv_hist.connect_load_changed(|wv, _| {
-        if let Some(uri) = wv.uri() {
-            if !uri.starts_with("about:") && !uri.starts_with("data:") {
-                append_to_history(&uri);
+    wv_hist.connect_load_changed(|wv, ev| {
+        if ev == LoadEvent::Committed {
+            if let Some(uri) = wv.uri() {
+                if !uri.starts_with("about:") && !uri.starts_with("data:") {
+                    append_to_history(&uri);
+                }
             }
         }
     });
@@ -194,6 +226,7 @@ fn main() {
     let entry = Entry::new();
     entry.set_placeholder_text(Some("Поиск в Google или введите URL..."));
     let btn_hist = Button::with_label("🕒");
+    let btn_set = Button::with_label("⚙");
     let btn_new = Button::with_label("+");
 
     toolbar.pack_start(&btn_back, false, false, 0);
@@ -202,6 +235,7 @@ fn main() {
     toolbar.pack_start(&btn_home, false, false, 0);
     toolbar.pack_start(&entry, true, true, 4);
     toolbar.pack_start(&btn_hist, false, false, 0);
+    toolbar.pack_start(&btn_set, false, false, 0);
     toolbar.pack_start(&btn_new, false, false, 0);
 
     let notebook = Notebook::new();
@@ -286,6 +320,33 @@ fn main() {
         hvbox.pack_start(&btn_clr, false, false, 0);
         hwin.add(&hvbox);
         hwin.show_all();
+    });
+
+    btn_set.connect_clicked(move |_| {
+        let swin = Window::new(WindowType::Toplevel);
+        swin.set_title("Настройки Yanger Browser");
+        swin.set_default_size(400, 260);
+        let svbox = GtkBox::new(Orientation::Vertical, 10);
+        svbox.set_border_width(14);
+        let lbl = Label::new(Some("Поисковая система по умолчанию:"));
+        lbl.set_xalign(0.0);
+        svbox.pack_start(&lbl, false, false, 0);
+        for (title, key) in [
+            ("DuckDuckGo (приватный)", "duckduckgo"),
+            ("Google", "google"),
+            ("Startpage (Tor-поиск)", "startpage"),
+            ("Яндекс", "yandex"),
+        ] {
+            let b = Button::with_label(title);
+            let sw2 = swin.clone();
+            b.connect_clicked(move |_| {
+                save_search_engine(key);
+                sw2.close();
+            });
+            svbox.pack_start(&b, false, false, 0);
+        }
+        swin.add(&svbox);
+        swin.show_all();
     });
 
     win.show_all();
