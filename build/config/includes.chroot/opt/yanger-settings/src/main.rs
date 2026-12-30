@@ -1,5 +1,5 @@
 use gtk::{gdk, glib, prelude::*};
-use std::{collections::HashSet, fs, path::{Path, PathBuf}, process::Command};
+use std::{collections::HashSet, fs, path::PathBuf, process::Command};
 
 fn css() {
     let provider = gtk::CssProvider::new();
@@ -19,7 +19,7 @@ fn terminal(command: &str) -> Result<(), String> { spawn("lxterminal", &["-e", "
 fn message(parent: &gtk::Window, title: &str, text: &str, error: bool) {
     let dialog = gtk::MessageDialog::new(Some(parent), gtk::DialogFlags::MODAL,
         if error { gtk::MessageType::Error } else { gtk::MessageType::Info }, gtk::ButtonsType::Close, title);
-    dialog.format_secondary_text(text); dialog.run(); dialog.close();
+    dialog.set_secondary_text(Some(text)); dialog.run(); dialog.close();
 }
 
 fn page(title: &str, description: &str) -> gtk::Box {
@@ -73,7 +73,7 @@ fn build_network(parent: &gtk::Window) -> gtk::Box {
 fn wallpaper(parent: &gtk::Window) {
     let dialog = gtk::FileChooserDialog::with_buttons(Some("Выберите обои"), Some(parent), gtk::FileChooserAction::Open,
         &[("Отмена", gtk::ResponseType::Cancel), ("Открыть", gtk::ResponseType::Accept)]);
-    let filter = gtk::FileFilter::new(); filter.set_name(Some("Изображения")); for pattern in ["*.png", "*.jpg", "*.jpeg", "*.bmp"] { filter.add_pattern(pattern); } dialog.add_filter(&filter);
+    let filter = gtk::FileFilter::new(); filter.set_name(Some("Изображения")); for pattern in ["*.png", "*.jpg", "*.jpeg", "*.bmp"] { filter.add_pattern(pattern); } dialog.add_filter(filter);
     if dialog.run() == gtk::ResponseType::Accept { if let Some(path) = dialog.filename() { let value = path.to_string_lossy().to_string(); let _ = background("sh", &["-c", &format!("pcmanfm --set-wallpaper={}", shell_quote(&value))]); } } dialog.close();
 }
 
@@ -119,6 +119,6 @@ fn main() {
     let categories=gtk::ListBox::new(); categories.set_selection_mode(gtk::SelectionMode::Single);sidebar.pack_start(&categories,true,true,0);
     let stack=gtk::Stack::new();stack.set_transition_type(gtk::StackTransitionType::Crossfade);stack.set_margin_start(20);root.pack_start(&sidebar,false,false,0);root.pack_start(&stack,true,true,0);window.add(&root);
     let pages=[("Система",build_system(&window)),("Устройства",build_devices(&window)),("Сеть и интернет",build_network(&window)),("Персонализация",build_personalization(&window)),("Приложения",build_applications(&window))];
-    for (index,(name,content)) in pages.into_iter().enumerate(){let key=format!("page-{index}");let row=gtk::ListBoxRow::new();row.set_name(&key);let label=gtk::Label::new(Some(name));label.set_xalign(0.0);label.style_context().add_class("category");row.add(&label);categories.add(&row);stack.add_named(&content,&key);}
+    for (index,(name,content)) in pages.into_iter().enumerate(){let key=format!("page-{index}");let row=gtk::ListBoxRow::new();row.set_widget_name(&key);let label=gtk::Label::new(Some(name));label.set_xalign(0.0);label.style_context().add_class("category");row.add(&label);categories.add(&row);stack.add_named(&content,&key);}
     let stack_clone=stack.clone();categories.connect_row_selected(move |_,row|{if let Some(row)=row{let name=row.widget_name();stack_clone.set_visible_child_name(name.as_str());}});categories.select_row(categories.row_at_index(0).as_ref());window.show_all();gtk::main();
 }
