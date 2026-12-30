@@ -101,8 +101,7 @@ fn create_tab(notebook: &Notebook, address: &Entry, url: Option<&str>) -> WebVie
         if event == LoadEvent::Committed {
             view.set_opacity(1.0);
             if let Some(uri) = view.uri() { address_bar.set_text(uri.as_str()); append_history(uri.as_str()); }
-        } else if matches!(event, LoadEvent::Finished | LoadEvent::Failed) {
-            // Reveal failed pages too; an error must not leave an invisible tab.
+        } else if event == LoadEvent::Finished {
             view.set_opacity(1.0);
         }
     });
