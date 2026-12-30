@@ -103,7 +103,7 @@ fn bytes(value: u64) -> String {
     format!("{number:.1} {unit}")
 }
 
-fn draw_graph(area: &gtk::DrawingArea, cr: &cairo::Context, values: &[f64], title: &str, color: (f64, f64, f64)) -> gtk::Inhibit {
+fn draw_graph(area: &gtk::DrawingArea, cr: &cairo::Context, values: &[f64], title: &str, color: (f64, f64, f64)) -> glib::Propagation {
     let allocation = area.allocation();
     let width = f64::from(allocation.width().max(1));
     let height = f64::from(allocation.height().max(1));
@@ -127,7 +127,7 @@ fn draw_graph(area: &gtk::DrawingArea, cr: &cairo::Context, values: &[f64], titl
     cr.set_font_size(12.0);
     cr.move_to(10.0, 18.0);
     let _ = cr.show_text(title);
-    gtk::Inhibit(false)
+    glib::Propagation::Proceed
 }
 
 fn add_column(tree: &gtk::TreeView, title: &str, index: i32, width: i32) {
@@ -135,8 +135,8 @@ fn add_column(tree: &gtk::TreeView, title: &str, index: i32, width: i32) {
     column.set_title(title);
     column.set_fixed_width(width);
     let renderer = gtk::CellRendererText::new();
-    column.pack_start(&renderer, true);
-    column.add_attribute(&renderer, "text", index);
+    gtk::prelude::CellLayoutExt::pack_start(&column, &renderer, true);
+    gtk::prelude::CellLayoutExt::add_attribute(&column, &renderer, "text", index);
     tree.append_column(&column);
 }
 
